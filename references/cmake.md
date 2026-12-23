@@ -83,6 +83,8 @@ ctest --preset pc
 
 `UT_SUMMARY`에 `failed=0`이 있고 통과한 테스트가 1개 이상이어야 통과다. 비정상 종료, 제한 시간(기본 60초, `TIMEOUT`으로 변경) 초과, 중간에 끝난 경우는 실패다. 파일이나 포트를 함께 쓰는 테스트에는 `SERIAL`을 붙인다.
 
+CTest는 `UT_SUMMARY`로 판정할 때 종료 코드를 보지 않는다. 그래서 `main`은 반드시 `return ut_finish();`로 끝내고, 그 뒤에 다른 검사를 두지 않는다.
+
 QEMU가 없으면 `Not Run (Disabled)`로 나온다. 종료 코드와 관계없이 통과가 아니라 **"빌드만 확인"**이다.
 
 ## GCC의 오류 검사

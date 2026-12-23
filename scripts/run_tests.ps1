@@ -41,7 +41,7 @@ foreach ($x in $tests) { if (-not $x.Build -and -not $x.Run) { Stop-Usage "test 
 # --- output folder: start clean, but only ever empty a folder this script made
 $marker = Join-Path $Out '.ut-out'
 if (Test-Path -LiteralPath $Out) {
-    if (Test-Path -LiteralPath $marker) { Get-ChildItem -LiteralPath $Out -Force | Where-Object Name -ne '.ut-out' | Remove-Item -Recurse -Force }
+    if (Test-Path -LiteralPath $marker -PathType Leaf) { Get-ChildItem -LiteralPath $Out -Force | Where-Object Name -ne '.ut-out' | Remove-Item -Recurse -Force }
     elseif (Get-ChildItem -LiteralPath $Out -Force | Select-Object -First 1) { Stop-Usage "output folder is not empty and was not made by run_tests: $Out" }
 }
 [void](New-Item -ItemType Directory -Force $Out); [IO.File]::WriteAllText($marker, '')

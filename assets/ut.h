@@ -52,6 +52,8 @@ unsigned ut_abi_call(ut_fn fn, const uintptr_t *args, uintptr_t *ret);
 #ifdef __cplusplus
 }
 #endif
+/* inline: costs nothing, and needs no floating point library, unless used */
+static inline int ut_near_(double a, double e, double tol) { return a - e <= tol && e - a <= tol; }
 
 #define UT_TEST(name)      static void name(void)
 #define UT_RUN(name)       ut_run_(#name, name)
@@ -64,8 +66,8 @@ unsigned ut_abi_call(ut_fn fn, const uintptr_t *args, uintptr_t *ret);
 #define UT_EQ_HEX(a, e)    ((void)ut_hex_((unsigned long long)(a), (unsigned long long)(e), __FILE__, __LINE__, #a " == " #e))
 #define UT_EQ_MEM(a, e, n) ((void)ut_mem_((a), (e), (n), __FILE__, __LINE__, #a " == " #e))
 #define UT_EQ_STR(a, e)    ((void)ut_str_((a), (e), __FILE__, __LINE__, #a " == " #e))
-/* |a - e| <= tol; NaN fails. Pass float or double. */
-#define UT_NEAR(a, e, tol) ((void)ut_true_(((a) - (e)) <= (tol) && ((e) - (a)) <= (tol), __FILE__, __LINE__, #a " ~= " #e " (tol " #tol ")"))
+/* |a - e| <= tol, compared as double; NaN fails. */
+#define UT_NEAR(a, e, tol) ((void)ut_true_(ut_near_((a), (e), (tol)), __FILE__, __LINE__, #a " ~= " #e " (tol " #tol ")"))
 #define UT_ABI_OK(fn, args, ret) UT_EQ_HEX(ut_abi_call((ut_fn)(fn), (args), (ret)), 0)
 
 #endif /* UT_H */

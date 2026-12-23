@@ -49,7 +49,7 @@ $globs = @("$env:USERPROFILE\.unittest-c-cpp-skill\tools\*", "$env:USERPROFILE\.
     "$env:APPDATA\xPacks\*\*\*\.content\bin", "$env:LOCALAPPDATA\xPacks\*\*\*\.content\bin",
     "$env:USERPROFILE\.platformio\packages\toolchain-*\bin", 'C:\Espressif\tools\*\*\*\bin')
 foreach ($p in $pf) { $globs += "$p\LLVM\bin", "$p\qemu", "$p\CMake\bin", "$p\IAR Systems\*\*\bin", "$p\Arm GNU Toolchain*\*\bin", "$p\GNU Arm Embedded Toolchain\*\bin", "$p\NASM" }
-$dirs = @($env:PATH -split ';') + $ExtraDirs + @($ExtraDirs | ForEach-Object { "$_\bin" }) +
+$dirs = @($env:PATH -split ';' | ForEach-Object { $_.Trim('"') }) + $ExtraDirs + @($ExtraDirs | ForEach-Object { "$_\bin" }) +
     @(Get-Item $globs | Where-Object PSIsContainer | ForEach-Object FullName)
 $seen = @{}
 $dirs = @($dirs | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | ForEach-Object { (Get-Item -LiteralPath $_).FullName.TrimEnd('\') } |

@@ -137,11 +137,12 @@ function(ut_add_test name)
     add_test(NAME ${name} COMMAND ${name})
   endif()
   # The summary line proves the program got to the end. Crashes and time-outs
-  # fail as well.
+  # fail as well. CTest ignores the exit code once PASS_REGULAR_EXPRESSION is set,
+  # so reports printed after the summary (LeakSanitizer) are matched by text.
   set_tests_properties(${name} PROPERTIES
     TIMEOUT ${T_TIMEOUT}
     PASS_REGULAR_EXPRESSION "UT_SUMMARY tests=[0-9]+ passed=[1-9][0-9]* failed=0 "
-    FAIL_REGULAR_EXPRESSION "UT_TRAP;UT_SUMMARY tests=[0-9]+ passed=[0-9]+ failed=[1-9]")
+    FAIL_REGULAR_EXPRESSION "UT_TRAP;ERROR: [A-Za-z]+Sanitizer;runtime error: ;UT_SUMMARY tests=[0-9]+ passed=[0-9]+ failed=[1-9]")
   if(T_SERIAL)
     set_tests_properties(${name} PROPERTIES RUN_SERIAL TRUE)
   endif()
