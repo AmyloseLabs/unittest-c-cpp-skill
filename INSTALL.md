@@ -28,7 +28,9 @@
 
 결과는 `~/.unittest-c-cpp-skill/toolchains.tsv`에 저장된다. 사내 컴파일러가 목록에 없으면 설치 폴더를 사용자에게 물어 `-ExtraDirs`(Windows) 또는 인자(Linux/macOS)로 넘긴다. 회사 정책이 스크립트 실행을 막으면 우회하지 말고, 알려진 컴파일러를 직접 실행해 확인한다.
 
-새 도구를 설치하지 않는다. 부족한 것이 있으면 알리기만 한다. QEMU는 필수가 아니다.
+승인 없이 새 도구를 설치하지 않는다. QEMU는 C/C++만 시험하면 필요 없다. 사용자가 RV32나 Cortex-M 어셈블리를 시험한다고 했는데 QEMU가 없으면 `references/install-qemu.md`에 따라 설치를 제안한다. PC용 컴파일러가 하나도 없으면 테스트를 실행할 수 없으므로 반드시 알린다.
+
+회사 PC에서 Visual Studio **Community**가 탐지되면 `references/troubleshooting.md`의 라이선스 항목을 알린다.
 
 ## 4. 확인
 

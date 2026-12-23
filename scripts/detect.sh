@@ -17,7 +17,7 @@ oldifs=$IFS; IFS=:
 for d in $PATH $UT_EXTRA_DIRS; do add "$d"; done
 IFS=$oldifs
 for d in "$@"; do add "$d"; add "$d/bin"; done
-for d in /usr/local/bin /opt/homebrew/bin /opt/*/bin /opt/*/*/bin /usr/local/*/bin \
+for d in "$HOME"/.unittest-c-cpp-skill/tools/* "$HOME"/.unittest-c-cpp-skill/tools/*/bin /usr/local/bin /opt/homebrew/bin /opt/*/bin /opt/*/*/bin /usr/local/*/bin \
     /Applications/ARM/bin /Applications/ArmGNUToolchain/*/*/bin /opt/homebrew/opt/llvm/bin \
     /opt/iarsystems/*/*/bin "$HOME"/ti/*/bin "$HOME"/ti/*/tools/compiler/*/bin \
     "$HOME"/.local/xPacks/*/*/*/.content/bin "$HOME"/Library/xPacks/*/*/*/.content/bin \

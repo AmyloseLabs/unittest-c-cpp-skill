@@ -33,7 +33,8 @@ function Add-Row($kind, $status, $target, $version, $path) {
 
 # --- folders to search: PATH first, then usual install locations
 $pf = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ } | Select-Object -Unique
-$globs = @('C:\msys64\*\bin', 'C:\msys64\opt\*\bin', 'C:\mingw*\bin', 'C:\w64devkit\bin',
+$globs = @("$env:USERPROFILE\.unittest-c-cpp-skill\tools\*", "$env:USERPROFILE\.unittest-c-cpp-skill\tools\*\bin",
+    'C:\msys64\*\bin', 'C:\msys64\opt\*\bin', 'C:\mingw*\bin', 'C:\w64devkit\bin',
     'C:\iar\*\*\bin', 'C:\Keil*\ARM\ARMC*\bin', 'C:\Keil*\ARM\*\ARMC*\bin', "$env:LOCALAPPDATA\Keil_v5\ARM\ARMC*\bin",
     'C:\ti\ccs*\ccs\tools\compiler\*\bin', 'C:\ti\*cgt*\bin', 'C:\ti\ccs*\tools\compiler\*\bin',
     'C:\ST\STM32CubeIDE*\STM32CubeIDE\plugins\*gnu-tools*\tools\bin',

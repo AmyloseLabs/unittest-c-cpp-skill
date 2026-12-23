@@ -19,3 +19,4 @@
 | 최적화 옵션에 따라 결과가 다름 | 정의되지 않은 동작이나 `volatile` 누락일 가능성이 크다. `-O0`, `-O2` 결과를 모두 보고한다. |
 | PowerShell에 `timeout` 명령이 다름 | `$p = Start-Process <실행 파일> -ArgumentList '<인자>' -NoNewWindow -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(20000)) { $p.Kill() }; $p.ExitCode`를 쓴다. |
 | PowerShell에서 `-Wl,...`이나 `-specs=...`가 쪼개짐 | 인자를 작은따옴표로 감싼다. |
+| 회사 PC에 Visual Studio Community가 있음 | Community 약관(2022)은 조직과 계열사를 합쳐 PC나 사용자가 250을 넘거나 연 매출이 100만 달러를 넘으면 "enterprise"로 보고, 오픈소스나 교육 등 일부 예외 외에는 애플리케이션 개발과 테스트에 쓰지 못하게 한다. 사용자에게 알리고 Professional/Enterprise 라이선스나 GCC를 쓴다. 라이선스 판단은 회사가 한다. |
