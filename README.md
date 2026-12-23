@@ -1,0 +1,20 @@
+# unittest-c-cpp-skill
+
+C, C++, 어셈블리(x86-64, ARM Cortex-M, RISC-V RV32) 유닛테스트를 작성하고 실행하는 AI 에이전트용 스킬입니다. Claude Code와 GitHub Copilot처럼 `SKILL.md` 형식을 지원하는 도구에서 씁니다.
+
+- 설치된 컴파일러와 시뮬레이터를 자동으로 찾습니다.
+- 외부 테스트 프레임워크, Python, 인터넷, 관리자 권한이 필요 없습니다.
+- ASM 함수의 결과를 C 구현과 비교하고, 보존해야 할 레지스터를 망가뜨리는지 검사합니다.
+- QEMU는 선택 사항입니다. 다른 시뮬레이터에 연결할 수 있습니다.
+
+**설치**: 이 저장소를 내려받은 뒤 AI에게 `INSTALL.md를 읽고 이 스킬을 설치해줘`라고 요청합니다.
+
+**사용**: `src/filter.c의 sat_add 함수 유닛테스트해줘` — 자세한 내용은 [USAGE.md](USAGE.md)에 있습니다.
+
+## 확인된 환경
+
+Windows 11에서 GCC 16.2(x64), MSVC 2022, ARM GCC 16.2, RISC-V GCC 16.1과 QEMU 10.2로 예제를 확인했습니다. Linux와 macOS용 스크립트와 x86-64 System V 코드는 해당 OS에서 실행해 보지 않았습니다.
+
+## 라이선스
+
+MIT-0. 저작자 표시 없이 자유롭게 쓸 수 있습니다.

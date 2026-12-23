@@ -1,0 +1,21 @@
+# 문제 해결
+
+| 증상 | 원인과 조치 |
+|---|---|
+| `NO USABLE COMPILER FOUND` | 컴파일러가 없거나 특이한 위치에 있다. 설치 폴더를 물어 `-ExtraDirs`로 넘긴다. 없으면 테스트 코드만 작성하고 "미실행"으로 보고한다. |
+| 목록에 `found-not-tried` | 이름만 찾았고 시험 빌드는 하지 않았다. IAR, Keil, TI, 제조사 컴파일러는 라이선스와 옵션이 필요하므로 프로젝트 빌드 명령을 따른다. |
+| GCC 확장을 모르는 컴파일러 | `ut.h`는 표준 C99로 작성했다. `ut_abi.S`와 `board.c`는 GNU 문법이므로 그 컴파일러용으로 옮기거나 레지스터 검사를 "미실행"으로 둔다. |
+| `gcc`가 아무 메시지 없이 실패 (Windows) | 컴파일러 폴더의 DLL을 못 찾았다. 그 `bin` 폴더를 `PATH` 맨 앞에 둔다. |
+| `cannot find -lasan` | MinGW GCC에는 AddressSanitizer가 없다. MSVC나 Linux를 쓰거나 이 검사를 뺀다. |
+| `ELFCLASS64 incompatible with ELFCLASS32` | 그 `-march/-mabi`용 라이브러리가 없다. targets.md의 "라이브러리 조합"을 본다. |
+| `extension 'zicsr' required` | `-march`에 `_zicsr`을 붙인다. |
+| `LOAD segment with RWX permissions` 경고 | 테스트용 링커 스크립트 때문이며 무시해도 된다. |
+| `undefined reference to _exit, _write, _sbrk` | 시험 대상이 `printf`나 `malloc`을 쓴다. 가짜 함수로 바꾸거나 `--specs=nosys.specs`를 더한다. |
+| `not enough RAM for the test image` | `UT_RAM_SIZE`를 늘리거나 테스트를 나눈다. |
+| 출력 없이 제한 시간 초과 | 시작 코드, 링커 주소, QEMU `-M`이 맞는지 본다. 하드웨어 준비 비트를 기다리는 반복문도 흔한 원인이다. |
+| `UT_TRAP mcause=0x2` | 지원하지 않는 명령이다. `mepc`를 `addr2line -e ut.elf <주소>`로 찾는다. |
+| `UT_TRAP mcause=0x5`, `0x7` | 잘못된 주소를 읽거나 썼다. 하드웨어 레지스터 접근이 가짜로 바뀌었는지 본다. |
+| `UT_SUMMARY`가 없음 | 중간에 비정상 종료했다. 마지막 `RUN` 줄의 테스트가 원인이다. |
+| 최적화 옵션에 따라 결과가 다름 | 정의되지 않은 동작이나 `volatile` 누락일 가능성이 크다. `-O0`, `-O2` 결과를 모두 보고한다. |
+| PowerShell에 `timeout` 명령이 다름 | `$p = Start-Process <실행 파일> -ArgumentList '<인자>' -NoNewWindow -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(20000)) { $p.Kill() }; $p.ExitCode`를 쓴다. |
+| PowerShell에서 `-Wl,...`이나 `-specs=...`가 쪼개짐 | 인자를 작은따옴표로 감싼다. |
