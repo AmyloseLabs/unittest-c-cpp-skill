@@ -25,6 +25,8 @@ description: C, C++, 어셈블리(x86-64, ARM Cortex-M, RISC-V RV32) 함수와 �
 - 빌드 설정(Makefile, CMakeLists.txt, `compile_commands.json`, IDE 프로젝트)에서 컴파일러, `-D` 매크로, include 경로, CPU 옵션(`-march`, `-mabi`, `-mcpu`)을 읽는다.
 
 ### 2. 컴파일러와 실행 수단 선택
+**기본은 CMake + GCC다.** 프로젝트가 다른 구성을 정해 두지 않았으면 PC 테스트는 PC용 GCC와 CMake/CTest로 만들고 실행한다. GCC와 MSVC가 모두 있어도 GCC를 쓴다. MSVC는 PC용 GCC가 없거나 사용자가 지정할 때만 쓴다. `gcc -dumpmachine`이 `riscv...-elf`나 `arm-none-eabi`면 PC용이 아니다.
+
 프로젝트 설정이 항상 우선한다. 설정에 없으면 `~/.unittest-c-cpp-skill/toolchains.tsv`를 읽는다. 파일이 없거나 적힌 경로가 없어졌으면 다시 탐지한다.
 
 - Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/detect.ps1`
@@ -48,6 +50,7 @@ CPU별 명령과 QEMU가 없을 때의 방법은 [references/targets.md](referen
 [references/test-design.md](references/test-design.md)를 참고해 정상값, 경계값, 오류 입력, 상태 변화를 고르고, 항목과 기대값의 근거를 짧게 제시한다. 근거가 분명하면 승인을 기다리지 말고 진행한다.
 
 ### 4. 테스트 작성
+- 테스트 프로젝트가 없으면 **AI가 직접 만든다.** [references/cmake.md](references/cmake.md)의 순서대로 `tests/unit/`에 독립된 CMake 프로젝트를 만든다. CMake가 설치되어 있지 않을 때만 컴파일러를 직접 실행한다. 폴더 구조나 CMake 작성 방법을 사용자에게 묻지 않는다.
 - 모듈마다 테스트 파일을 하나씩 두고 실행 파일도 따로 만든다. 그래야 동시에 실행할 수 있다.
 - 위치는 프로젝트의 기존 테스트 폴더, 없으면 `tests/unit/`이다. 필요한 파일은 `<skill>/assets/`에서 그곳으로 복사해 저장소만으로 다시 실행할 수 있게 한다.
 - 의존 함수는 가짜 함수로 바꾸고, 하드웨어 레지스터 접근은 분리한다. 방법은 test-design.md에 있다.
@@ -66,9 +69,9 @@ int main(void) { UT_RUN(clamps_at_max); return ut_finish(); }
 검사 매크로(실제값, 기대값 순): `UT_TRUE` `UT_FALSE` `UT_EQ_INT` `UT_EQ_HEX`(부호 없는 값) `UT_EQ_MEM` `UT_EQ_STR` `UT_NEAR`(실수), `UT_REQUIRE`(실패 시 그 테스트 중단), `UT_SKIP`. 완성된 예는 `<skill>/examples/`에 있다.
 
 ### 5. 빌드와 실행
-- 경고를 켠다(`-Wall -Wextra` 또는 `/W4`). 목록에 `asan`이 있거나 MSVC면 PC용 테스트에 AddressSanitizer도 켠다.
+- 경고를 켠다(`-Wall -Wextra` 또는 `/W4`). PC용 테스트에는 오류 검사도 켠다. CMake 구성은 자동으로 켜고, 직접 컴파일할 때는 목록에 `asan`이 있거나 MSVC면 AddressSanitizer를, MinGW GCC면 `-fsanitize=undefined -fsanitize-trap=undefined -fstack-protector-strong`을 쓴다.
 - 테스트와 QEMU는 멈출 수 있으므로 **항상 제한 시간을 둔다.**
-- **테스트 실행 파일이 2개 이상이면 동시에 빌드·실행한다.** 프로젝트가 CTest를 쓰면 `ctest -j`, 아니면 `<skill>/scripts/run_tests.ps1` 또는 `run_tests.sh`를 쓴다. 방법은 [references/parallel.md](references/parallel.md)에 있다.
+- **테스트 실행 파일이 2개 이상이면 동시에 빌드·실행한다.** CMake 구성은 `ctest --preset pc`(기존 CTest 구성은 `ctest -j`)로 실행한다. CMake가 없을 때만 `<skill>/scripts/run_tests.ps1` 또는 `run_tests.sh`를 쓴다. 방법은 [references/parallel.md](references/parallel.md)에 있다.
 - 통과 조건: `UT_SUMMARY` 줄이 있고 `failed=0`이며, 종료 코드가 0이다. `UT_SUMMARY`가 없으면 중간에 끝난 것이므로 실패다. `skipped`가 0이 아니면 건너뛴 항목을 따로 보고한다.
 - 종료 코드: 1~90 실패한 테스트 수, 91 실제로 통과한 테스트 없음, 99 CPU 예외, 124 제한 시간 초과(`timeout` 사용 시).
 

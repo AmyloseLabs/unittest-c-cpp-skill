@@ -34,10 +34,10 @@
 
 ## 4. 확인
 
-탐지된 PC용 컴파일러로 `examples/`를 임시 폴더에서 빌드해 실행한다. 명령은 `references/targets.md`에 있다.
+CMake와 PC용 GCC가 있으면 `references/cmake.md`의 순서대로 임시 폴더에 테스트 프로젝트를 만들어 `examples/`를 `pc` 프리셋으로 실행한다. CMake가 없으면 `references/targets.md`의 명령으로 직접 빌드한다. CMake나 PC용 GCC가 없으면 사용자에게 알린다.
 
 - `test_sat_add.c`: 통과해야 한다. 어셈블리를 지원하지 않는 환경이면 `-DNO_ASM`을 붙이고 `sat_add.c`만 링크한다.
-- 같은 테스트를 `-DBREAK_RESULT`로 빌드하면 **실패해야** 한다. (`-DNO_ASM`일 때는 해당 없음)
+- 같은 테스트를 `BREAK_RESULT`를 정의해 빌드하면 **실패해야** 한다. (`-DNO_ASM`일 때는 해당 없음)
 - RV32나 Cortex-M 컴파일러와 QEMU가 모두 있으면 그쪽도 확인한다.
 
 ## 5. 보고

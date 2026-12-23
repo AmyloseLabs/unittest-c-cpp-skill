@@ -1,0 +1,36 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    { "name": "base", "hidden": true, "generator": "Ninja", "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON" } },
+    { "name": "pc", "displayName": "PC (GCC)", "inherits": "base",
+      "cacheVariables": { "CMAKE_C_COMPILER": "gcc", "CMAKE_CXX_COMPILER": "g++" } },
+    { "name": "pc-coverage", "displayName": "PC (GCC, coverage)", "inherits": "pc",
+      "cacheVariables": { "UT_COVERAGE": "ON", "UT_SANITIZE": "OFF" } },
+    { "name": "pc-msvc", "displayName": "PC (MSVC, from a Developer Command Prompt)", "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "cacheVariables": { "CMAKE_C_COMPILER": "cl", "CMAKE_CXX_COMPILER": "cl" } },
+    { "name": "rv32", "displayName": "RV32 on QEMU", "inherits": "base",
+      "toolchainFile": "${sourceDir}/ut/cmake/toolchain-rv32.cmake",
+      "cacheVariables": { "UT_MARCH": "rv32imac_zicsr", "UT_MABI": "ilp32" } },
+    { "name": "cortex-m", "displayName": "Cortex-M4F on QEMU", "inherits": "base",
+      "toolchainFile": "${sourceDir}/ut/cmake/toolchain-cortex-m.cmake" }
+  ],
+  "buildPresets": [
+    { "name": "pc", "configurePreset": "pc" },
+    { "name": "pc-coverage", "configurePreset": "pc-coverage" },
+    { "name": "pc-msvc", "configurePreset": "pc-msvc" },
+    { "name": "rv32", "configurePreset": "rv32" },
+    { "name": "cortex-m", "configurePreset": "cortex-m" }
+  ],
+  "testPresets": [
+    { "name": "base", "hidden": true, "output": { "outputOnFailure": true },
+      "execution": { "jobs": 8, "noTestsAction": "error" } },
+    { "name": "pc", "configurePreset": "pc", "inherits": "base" },
+    { "name": "pc-coverage", "configurePreset": "pc-coverage", "inherits": "base" },
+    { "name": "pc-msvc", "configurePreset": "pc-msvc", "inherits": "base" },
+    { "name": "rv32", "configurePreset": "rv32", "inherits": "base" },
+    { "name": "cortex-m", "configurePreset": "cortex-m", "inherits": "base" }
+  ]
+}

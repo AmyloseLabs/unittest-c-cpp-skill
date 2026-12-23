@@ -1,5 +1,7 @@
 # CPU별 빌드와 실행
 
+**보통은 [cmake.md](cmake.md)의 CMake 구성을 쓴다.** 아래의 직접 실행 명령은 CMake가 없거나, 옵션과 QEMU 설정의 뜻을 확인할 때 쓴다.
+
 `<skill>`은 스킬 폴더, `test.c`는 테스트, `dut.c`와 `dut.S`는 시험 대상이다. 옵션은 프로젝트 값으로 바꾼다. `-Wextra`까지 켠 상태로 GCC 16(x64, ARM), GCC 16(RISC-V), MSVC 19.4x, QEMU 10.2에서 확인했다.
 
 ## PC에서 실행 (C/C++, x86-64 ASM)

@@ -2,7 +2,7 @@
 
 테스트 파일마다 실행 파일을 따로 만들고, 각각 별도 프로세스와 별도 작업 폴더에서 실행한다. 한 실행 파일 안의 테스트를 스레드로 나누지 않는다. `ut.h`와 `ut_abi_call`은 전역 변수를 쓴다.
 
-프로젝트가 이미 CTest를 쓰면 `ctest -j <개수> --timeout <초> --output-on-failure`를 쓴다. 아래 실행기는 그런 것이 없을 때 쓴다.
+CMake가 있으면 [cmake.md](cmake.md)의 구성으로 `ctest --preset pc`를 쓴다. 이미 있는 CTest 구성은 `ctest -j <개수> --timeout <초> --output-on-failure`로 실행한다. 아래 실행기는 CMake가 없을 때 쓴다.
 
 ## 실행
 
