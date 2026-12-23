@@ -1,11 +1,11 @@
 ---
 name: unittest-c-cpp-skill
-description: C, C++, 어셈블리(x86-64, ARM Cortex-M, RISC-V RV32) 함수와 모듈의 유닛테스트를 작성하고 빌드·실행해 결과를 보고한다. 사용자가 특정 함수나 파일의 유닛테스트, 단위 테스트, 경계값 테스트, 커버리지 보강, 버그 재현 테스트, ASM과 C 구현의 결과 비교, 레지스터 보존 검사를 요청할 때 사용한다. Write, build and run unit tests for C/C++/assembly functions, including bare-metal RV32 and Cortex-M code on a simulator. Use when asked to unit test a C/C++/ASM function or file, reproduce a bug with a test, or compare assembly against a C reference. 설치된 컴파일러와 시뮬레이터를 자동으로 찾으며 인터넷, 관리자 권한, 외부 테스트 프레임워크가 필요 없다.
+description: C, C++, 어셈블리(x86-64, ARM Cortex-M, RISC-V RV32) 함수와 모듈의 유닛테스트를 작성하고 빌드·실행해 결과를 보고한다. 사용자가 특정 함수나 파일의 유닛테스트, 단위 테스트, 경계값 테스트, 커버리지 보강, 버그 재현 테스트, ASM과 C 구현의 결과 비교, 레지스터 보존 검사를 요청할 때 사용한다. Write, build and run unit tests for C/C++/assembly functions, including bare-metal RV32 and Cortex-M code on QEMU. Use when asked to unit test a C/C++/ASM function or file, reproduce a bug with a test, or compare assembly against a C reference. 설치된 컴파일러와 QEMU를 자동으로 찾으며 인터넷, 관리자 권한, 외부 테스트 프레임워크가 필요 없다.
 ---
 
 # C/C++/ASM 유닛테스트
 
-목적은 구현한 코드를 최종 시뮬레이션이나 보드 검증 **전에** 함수·모듈 단위로 시험하는 것이다. 최종 검증을 대신하지 않는다.
+목적은 구현한 코드의 버그를 시뮬레이션이나 보드 검증으로 넘기기 **전에** 함수·모듈 단위로 잡는 것이다. 통합 시뮬레이션 실행과 정적분석은 이 스킬의 범위가 아니다.
 
 아래에서 `<skill>`은 이 파일이 있는 폴더다.
 
@@ -34,15 +34,15 @@ description: C, C++, 어셈블리(x86-64, ARM Cortex-M, RISC-V RV32) 함수와 �
 
 후보가 여럿이고 프로젝트 설정으로도 정할 수 없을 때만 사용자에게 묻는다.
 
-실행 수단은 다음 순서로 고른다. **QEMU는 필수가 아니다.**
+**PC에서 실행할 수 있는 것은 모두 PC에서 먼저 실행한다.** 대상이 RV32나 Cortex-M용 C 코드여도 마찬가지다. QEMU는 필수가 아니다.
 
 | 대상 | 실행 수단 |
 |---|---|
-| 하드웨어와 무관한 C/C++ | PC에서 바로 실행 |
-| 이 PC와 다른 CPU의 ASM, 인라인 ASM, intrinsic | 프로젝트가 쓰는 시뮬레이터 → QEMU → 탐지된 다른 시뮬레이터 → 실제 보드 |
-| 실행 수단이 없음 | 빌드만 하고 "빌드만 확인"으로 보고 |
+| C/C++ 로직 | PC에서 실행. 하드웨어 접근은 가짜로 바꾼다. |
+| 이 PC와 다른 CPU의 ASM, 인라인 ASM, intrinsic | QEMU가 있으면 QEMU에서 실행 |
+| 위 ASM인데 QEMU가 없음 | 대상 컴파일러로 빌드만 하고 "빌드만 확인"으로 보고 |
 
-실제 보드에 쓰거나 전원을 다루는 작업은 사용자 승인을 받는다. CPU별 명령과 사내 시뮬레이터 연결 방법은 [references/targets.md](references/targets.md)에 있다.
+CPU별 명령과 QEMU가 없을 때의 방법은 [references/targets.md](references/targets.md)에 있다.
 
 ### 3. 시험 항목 정하기
 [references/test-design.md](references/test-design.md)를 참고해 정상값, 경계값, 오류 입력, 상태 변화를 고르고, 항목과 기대값의 근거를 짧게 제시한다. 근거가 분명하면 승인을 기다리지 말고 진행한다.
@@ -67,8 +67,8 @@ int main(void) { UT_RUN(clamps_at_max); return ut_finish(); }
 
 ### 5. 빌드와 실행
 - 경고를 켠다(`-Wall -Wextra` 또는 `/W4`). 목록에 `asan`이 있거나 MSVC면 PC용 테스트에 AddressSanitizer도 켠다.
-- 시뮬레이터는 멈출 수 있으므로 **항상 제한 시간을 둔다.**
-- **테스트 실행 파일이 2개 이상이면 동시에 빌드·실행한다.** 프로젝트가 CTest를 쓰면 `ctest -j`, 아니면 `<skill>/scripts/run_tests.ps1` 또는 `run_tests.sh`를 쓴다. 사내 시뮬레이터는 라이선스 때문에 기본 1개씩 실행한다. 방법은 [references/parallel.md](references/parallel.md)에 있다.
+- 테스트와 QEMU는 멈출 수 있으므로 **항상 제한 시간을 둔다.**
+- **테스트 실행 파일이 2개 이상이면 동시에 빌드·실행한다.** 프로젝트가 CTest를 쓰면 `ctest -j`, 아니면 `<skill>/scripts/run_tests.ps1` 또는 `run_tests.sh`를 쓴다. 방법은 [references/parallel.md](references/parallel.md)에 있다.
 - 통과 조건: `UT_SUMMARY` 줄이 있고 `failed=0`이며, 종료 코드가 0이다. `UT_SUMMARY`가 없으면 중간에 끝난 것이므로 실패다. `skipped`가 0이 아니면 건너뛴 항목을 따로 보고한다.
 - 종료 코드: 1~90 실패한 테스트 수, 91 실제로 통과한 테스트 없음, 99 CPU 예외, 124 제한 시간 초과(`timeout` 사용 시).
 
@@ -81,6 +81,6 @@ int main(void) { UT_RUN(clamps_at_max); return ut_finish(); }
 - 측정했으면 커버리지와 시험하지 못한 분기
 - 근거 없이 현재 동작을 기대값으로 삼은 항목
 - 만든 파일과 다시 실행하는 명령
-- 최종 시뮬레이션에서 확인해야 할 것(타이밍, 인터럽트, 실제 레지스터 동작)
+- 유닛테스트로 확인하지 못한 것(타이밍, 인터럽트, 실제 레지스터 동작)
 
 문제가 생기면 [references/troubleshooting.md](references/troubleshooting.md)를 본다.

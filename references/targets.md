@@ -36,9 +36,9 @@ timeout 20 qemu-system-riscv32 -M virt -cpu max -bios none -display none -monito
 
 - `-march`, `-mabi`는 프로젝트 값을 쓴다. 없으면 `rv32imac_zicsr`/`ilp32`를 쓰고 그 사실을 알린다. 시작 코드에 `zicsr`이 필요하다.
 - 확인한 조합: `rv32imac`/`ilp32`, `rv32e`/`ilp32e`, `rv32imafc`/`ilp32f`, `rv32imafdc`/`ilp32d`, `rv32gcv_zba_zbb_zbs`/`ilp32d`.
-- 그 밖의 확장은 해당 명령 하나를 넣은 작은 파일로 **컴파일러와 시뮬레이터를 각각** 시험한다. 어셈블이 안 되면 컴파일러가, `UT_TRAP mcause=0x2`(잘못된 명령)면 시뮬레이터가 지원하지 않는 것이다. 이때는 "미실행"으로 보고한다.
+- 그 밖의 확장은 해당 명령 하나를 넣은 작은 파일로 **컴파일러와 QEMU를 각각** 시험한다. 어셈블이 안 되면 컴파일러가, `UT_TRAP mcause=0x2`(잘못된 명령)면 QEMU가 지원하지 않는 것이다. 이때는 "미실행"으로 보고한다.
 - `-cpu max`는 QEMU가 아는 확장을 대부분 켜므로, 실제 칩에 없는 명령도 통과한다. 칩에 없는 명령을 막는 것은 `-march`를 정확히 주는 것이다. 인라인 `.word`나 `.option arch`로 넣은 명령은 막지 못한다.
-- 제조사 전용 명령은 제조사 컴파일러와 시뮬레이터가 필요하다.
+- 제조사 전용 명령은 제조사 컴파일러가 필요하고, QEMU가 모르면 실행할 수 없다. "빌드만 확인"으로 보고한다.
 - **라이브러리 조합**: `riscv64-unknown-elf-gcc -print-multi-lib`에 해당 `march/mabi`가 없으면 `libgcc`, `libc`를 링크할 수 없다(`file class ELFCLASS64 incompatible`). `ut.h`는 이 라이브러리가 필요 없지만, 시험 대상이 64비트 나눗셈, 소프트웨어 실수 연산, `<string.h>`, `<math.h>`를 쓰면 필요하다.
 - C++은 `-fno-exceptions -fno-rtti`로 시험했다. `start.S`와 `board.c`는 `gcc`로 따로 컴파일해 링크한다.
 
@@ -61,23 +61,11 @@ timeout 20 qemu-system-arm -M mps2-an386 -display none -monitor none -serial non
 
 RAM은 기본 16KB다. mps2에서 더 필요하면 `-Wl,--defsym=UT_RAM_SIZE=0x100000`을 준다.
 
-## QEMU가 없을 때: 사내 시뮬레이터에서 실행
+## QEMU가 없을 때
 
-테스트 파일(`test.c`), `ut.h`, `ut_abi.S`는 그대로 쓰고 `start.S`/`board.c`/링커 스크립트만 프로젝트 것으로 바꾼다.
-
-1. **시작 코드와 링커 스크립트**: 프로젝트의 기존 파일을 쓴다. 스킬의 것은 QEMU가 메모리를 채워 준다고 가정하므로 쓰지 않는다. 시작 코드는 `.data` 복사, `.bss` 초기화, 스택 설정 후 `main`을 호출해야 한다.
-2. **출력**: `-DUT_BAREMETAL`로 빌드하고 `void ut_putc(char c)`를 시뮬레이터의 콘솔이나 UART에 연결한다. 출력 수단이 없으면 빈 함수로 둔다.
-3. **종료**: `main`의 반환값을 시뮬레이터의 종료 방법으로 넘긴다. 없으면 무한 반복으로 멈추고 시뮬레이터에 최대 사이클 수를 준다.
-4. **결과 읽기**: 콘솔과 종료 코드가 모두 없으면 메모리의 `ut_result`(32비트 4개)를 읽는다. 주소는 `riscv64-unknown-elf-nm ut.elf | grep ut_result`로 찾는다.
-
-| 위치 | 뜻 |
-|---|---|
-| `ut_result[0]` | `0x55540001` 실행 중(중간에 멈춤), `0x5554D09E` 끝까지 실행됨 |
-| `[1]` `[2]` `[3]` | 전체, 실패, 건너뜀 개수 |
-
-통과 조건은 `[0] == 0x5554D09E`, `[2] == 0`, `[1] > [3]`이다.
-
-처음 연결할 때는 `<skill>/examples/`를 먼저 돌려 본다. 정상 빌드는 통과하고 `-DBREAK_RESULT`, `-DBREAK_ABI` 빌드는 각각 실패해야 연결이 올바른 것이다. 시뮬레이터 실행 명령을 모르면 사용자에게 묻고, 확인된 명령은 프로젝트의 테스트 폴더에 스크립트로 남긴다.
+- C/C++ 로직은 PC용 컴파일러로 PC에서 시험한다. QEMU가 필요 없다.
+- C 안의 인라인 ASM과 intrinsic은 그 부분만 같은 동작의 C 함수로 바꿔 나머지 로직을 PC에서 시험한다. 바꾼 부분 자체는 시험한 것이 아니므로 보고에 적는다.
+- ASM 함수는 C 기준 구현과 시험 항목까지 작성하고 대상 컴파일러로 빌드만 한다. "빌드만 확인"으로 보고한다.
 
 ## 레지스터 보존 검사 (`ut_abi_call`)
 

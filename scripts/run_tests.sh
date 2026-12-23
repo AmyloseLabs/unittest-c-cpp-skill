@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds and runs independent test programs in parallel.  SPDX: MIT-0
-#   sh run_tests.sh [-j jobs] [-s sim-jobs] [-t seconds] [-o folder] ut-tests.list
+#   sh run_tests.sh [-j jobs] [-t seconds] [-o folder] ut-tests.list
 # List format and result rules: references/parallel.md
 # Exit code: 0 every test passed, 1 otherwise, 2 usage or list error.
 die() { echo "run_tests: $*" >&2; exit 2; }
@@ -38,14 +38,14 @@ if [ "$1" = --worker ]; then        # internal: --worker <step> <out> <name>
     exit 0
 fi
 
-jobs=0; sim=1; limit=60; out=
-while getopts j:s:t:o: o; do
-    case $o in j) jobs=$OPTARG;; s) sim=$OPTARG;; t) limit=$OPTARG;; o) out=$OPTARG;; *) exit 2;; esac
+jobs=0; limit=60; out=
+while getopts j:t:o: o; do
+    case $o in j) jobs=$OPTARG;; t) limit=$OPTARG;; o) out=$OPTARG;; *) exit 2;; esac
 done
 shift $((OPTIND - 1))
-[ $# = 1 ] && [ -f "$1" ] || die "usage: run_tests.sh [-j jobs] [-s sim-jobs] [-t seconds] [-o folder] list"
-for v in "$jobs" "$sim" "$limit"; do case $v in ''|*[!0-9]*) die "not a number: $v";; esac; done
-[ "$sim" -gt 0 ] && [ "$limit" -gt 0 ] || die "-s and -t must be positive"
+[ $# = 1 ] && [ -f "$1" ] || die "usage: run_tests.sh [-j jobs] [-t seconds] [-o folder] list"
+for v in "$jobs" "$limit"; do case $v in ''|*[!0-9]*) die "not a number: $v";; esac; done
+[ "$limit" -gt 0 ] || die "-t must be positive"
 [ "$jobs" -gt 0 ] || jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null || echo 2)
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 UT_ROOT=$(cd "$(dirname "$1")" && pwd); export UT_ROOT
@@ -82,7 +82,7 @@ while IFS= read -r line || [ -n "$line" ]; do
     [ -n "$val" ] || die "line $no: cannot read '$line'"
     case $key:$val in
         build:*|run:*) add "$key" "$val";;
-        mode:parallel|mode:sim|mode:serial) echo "$val" >"$out/$name/mode";;
+        mode:parallel|mode:serial) echo "$val" >"$out/$name/mode";;
         timeout:0*|timeout:*[!0-9]*) die "line $no: bad value '$line'";;
         timeout:*) echo "$val" >"$out/$name/timeout";;
         summary:yes) rm -f "$out/$name/nosummary";;
@@ -104,7 +104,6 @@ phase() { pick "$1" "$3" >"$out/queue"; [ -s "$out/queue" ] && xargs -n 1 -P "$2
 begin=$(date +%s)
 phase build "$jobs" ""
 phase run "$jobs" parallel
-phase run "$sim" sim
 phase run 1 serial
 
 total=0; pass=0; fail=0; late=0; bfail=0; bonly=0
@@ -118,5 +117,5 @@ while read -r n; do
     log=$out/$n/run.log; [ -f "$log" ] || log=$out/$n/build.log
     echo "--- $n: $log"; tail -n 20 "$log" 2>/dev/null
 done <"$out/order"
-echo "RUN_SUMMARY programs=$total pass=$pass fail=$fail timeout=$late build-fail=$bfail build-only=$bonly jobs=$jobs sim-jobs=$sim time=$(($(date +%s) - begin))s"
+echo "RUN_SUMMARY programs=$total pass=$pass fail=$fail timeout=$late build-fail=$bfail build-only=$bonly jobs=$jobs time=$(($(date +%s) - begin))s"
 [ $pass = $total ]

@@ -1,16 +1,16 @@
 # Builds and runs independent test programs in parallel.  SPDX: MIT-0
 #   powershell -NoProfile -ExecutionPolicy Bypass -File run_tests.ps1 -List ut-tests.list
-#     [-Jobs N] [-SimJobs N] [-Timeout seconds] [-Out folder]
+#     [-Jobs N] [-Timeout seconds] [-Out folder]
 # List format and result rules: references/parallel.md
 # Exit code: 0 every test passed, 1 otherwise, 2 usage or list error.
-param([Parameter(Mandatory = $true)][string]$List, [int]$Jobs = 0, [int]$SimJobs = 1, [int]$Timeout = 60, [string]$Out = '')
+param([Parameter(Mandatory = $true)][string]$List, [int]$Jobs = 0, [int]$Timeout = 60, [string]$Out = '')
 $ErrorActionPreference = 'Stop'
 function Stop-Usage([string]$m) { [Console]::Error.WriteLine("run_tests: $m"); exit 2 }
 if (-not (Test-Path -LiteralPath $List -PathType Leaf)) { Stop-Usage "list not found: $List" }
 $List = (Get-Item -LiteralPath $List).FullName
 $root = Split-Path $List
 if ($Jobs -le 0) { $Jobs = [Environment]::ProcessorCount }
-if ($SimJobs -le 0 -or $Timeout -le 0) { Stop-Usage '-SimJobs and -Timeout must be positive' }
+if ($Timeout -le 0) { Stop-Usage '-Timeout must be positive' }
 if (-not $Out) { $Out = Join-Path $root 'ut-out' }
 $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
 
@@ -30,7 +30,7 @@ foreach ($raw in [IO.File]::ReadAllLines($List)) {
     $k = $Matches[1]; $v = $Matches[2]
     if ($k -eq 'build') { $t.Build += $v }
     elseif ($k -eq 'run') { $t.Run += $v }
-    elseif ($k -eq 'mode' -and $v -cmatch '^(parallel|sim|serial)$') { $t.Mode = $v }
+    elseif ($k -eq 'mode' -and $v -cmatch '^(parallel|serial)$') { $t.Mode = $v }
     elseif ($k -eq 'timeout' -and $v -match '^[1-9]\d{0,5}$') { $t.Timeout = [int]$v }
     elseif ($k -eq 'summary' -and $v -cmatch '^(yes|no)$') { $t.Summary = $v }
     else { Stop-Usage "line ${no}: bad value '$line'" }
@@ -102,7 +102,6 @@ $all = [Diagnostics.Stopwatch]::StartNew()
 try {
     Invoke-Phase @($tests | Where-Object Build) 'build' $Jobs
     Invoke-Phase @($tests | Where-Object { -not $_.Status -and $_.Mode -eq 'parallel' }) 'run' $Jobs
-    Invoke-Phase @($tests | Where-Object { -not $_.Status -and $_.Mode -eq 'sim' }) 'run' $SimJobs
     Invoke-Phase @($tests | Where-Object { -not $_.Status -and $_.Mode -eq 'serial' }) 'run' 1
 }
 finally { foreach ($r in @($running)) { Stop-Tree $r.Proc } }
@@ -114,6 +113,6 @@ foreach ($x in $tests | Where-Object { $_.Status -ne 'PASS' }) {
 }
 $count = { param($s) @($tests | Where-Object Status -eq $s).Count }
 $ok = & $count 'PASS'
-'RUN_SUMMARY programs={0} pass={1} fail={2} timeout={3} build-fail={4} build-only={5} jobs={6} sim-jobs={7} time={8:0.0}s' -f `
-    $tests.Count, $ok, (& $count 'FAIL'), (& $count 'TIMEOUT'), (& $count 'BUILD-FAIL'), (& $count 'BUILD-ONLY'), $Jobs, $SimJobs, $all.Elapsed.TotalSeconds
+'RUN_SUMMARY programs={0} pass={1} fail={2} timeout={3} build-fail={4} build-only={5} jobs={6} time={7:0.0}s' -f `
+    $tests.Count, $ok, (& $count 'FAIL'), (& $count 'TIMEOUT'), (& $count 'BUILD-FAIL'), (& $count 'BUILD-ONLY'), $Jobs, $all.Elapsed.TotalSeconds
 if ($ok -eq $tests.Count) { exit 0 } else { exit 1 }

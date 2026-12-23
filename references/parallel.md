@@ -16,7 +16,6 @@ sh run_tests.sh ut-tests.list
 | Windows | Linux/macOS | 뜻 | 기본값 |
 |---|---|---|---|
 | `-Jobs N` | `-j N` | 동시에 빌드·실행할 개수 | CPU 코어 수 |
-| `-SimJobs N` | `-s N` | `mode = sim`인 테스트를 동시에 실행할 개수 | 1 |
 | `-Timeout 초` | `-t 초` | 테스트마다 적용할 실행 제한 시간 | 60 |
 | `-Out 폴더` | `-o 폴더` | 결과 폴더 | 목록 옆의 `ut-out` |
 
@@ -29,10 +28,9 @@ build = gcc -std=c99 -Wall -Wextra -I"{root}" "{root}/test_filter.c" "{root}/../
 run = "{out}/ut"
 
 [filter_rv32]
-mode = sim
 timeout = 120
 build = riscv64-unknown-elf-gcc ... -o ut.elf
-run = run_sim.bat ut.elf
+run = qemu-system-riscv32 ... -kernel ut.elf
 ```
 
 - `{root}`는 목록 파일이 있는 폴더, `{out}`은 그 테스트만의 작업 폴더다. 명령은 `{out}`에서 실행되므로 소스는 `{root}`로 가리킨다. 공백이 있는 경로를 위해 큰따옴표로 감싼다.
@@ -40,7 +38,6 @@ run = run_sim.bat ut.elf
 - MSVC는 첫 `build` 줄에 `"...\vcvars64.bat" >nul`을 둔다. 환경 설정이 다음 줄까지 이어진다.
 - `mode`
   - `parallel`(기본): 다른 테스트와 동시에 실행한다. PC용 테스트와 QEMU에 쓴다.
-  - `sim`: 사내 시뮬레이터용. 라이선스 수를 넘지 않도록 기본은 1개씩이다. **동시 실행 가능 개수를 사용자에게 확인하기 전에는 늘리지 않는다.**
   - `serial`: 다른 테스트가 모두 끝난 뒤 하나씩 실행한다. 같은 파일, 포트, 보드를 함께 쓰거나 시간을 재는 테스트에 쓴다.
 - `timeout`: 이 테스트만의 실행 제한 시간(초). 빌드 제한 시간은 600초로 고정이다.
 - `summary = no`: `ut.h`를 쓰지 않는 테스트. 종료 코드만으로 판정한다.
@@ -61,5 +58,4 @@ run = run_sim.bat ut.elf
 
 - 결과 폴더는 실행할 때마다 비운다. 이 실행기가 만든 폴더(`.ut-out` 표시 파일이 있음)가 아니고 비어 있지도 않으면 거부한다. `ut-out/`은 저장소에 넣지 않는다.
 - 동시에 실행할 때만 실패하면 테스트끼리 파일이나 포트를 공유하는지 본다. `serial`로 바꾸는 것은 원인을 확인한 다음이다.
-- 시뮬레이터가 별도 서버 프로세스를 띄우면 제한 시간을 넘겼을 때 그 프로세스가 남을 수 있다. 처음 연결할 때 확인한다.
 - 스크립트 실행이 막혀 있으면 우회하지 말고 하나씩 실행한다.

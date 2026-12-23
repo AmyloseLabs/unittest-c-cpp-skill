@@ -26,7 +26,7 @@
 - Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File <설치된 폴더>\scripts\detect.ps1`
 - Linux/macOS: `sh <설치된 폴더>/scripts/detect.sh`
 
-결과는 `~/.unittest-c-cpp-skill/toolchains.tsv`에 저장된다. 사내 컴파일러나 시뮬레이터가 목록에 없으면 설치 폴더를 사용자에게 물어 `-ExtraDirs`(Windows) 또는 인자(Linux/macOS)로 넘긴다. 회사 정책이 스크립트 실행을 막으면 우회하지 말고, 알려진 컴파일러를 직접 실행해 확인한다.
+결과는 `~/.unittest-c-cpp-skill/toolchains.tsv`에 저장된다. 사내 컴파일러가 목록에 없으면 설치 폴더를 사용자에게 물어 `-ExtraDirs`(Windows) 또는 인자(Linux/macOS)로 넘긴다. 회사 정책이 스크립트 실행을 막으면 우회하지 말고, 알려진 컴파일러를 직접 실행해 확인한다.
 
 새 도구를 설치하지 않는다. 부족한 것이 있으면 알리기만 한다. QEMU는 필수가 아니다.
 
@@ -36,8 +36,8 @@
 
 - `test_sat_add.c`: 통과해야 한다. 어셈블리를 지원하지 않는 환경이면 `-DNO_ASM`을 붙이고 `sat_add.c`만 링크한다.
 - 같은 테스트를 `-DBREAK_RESULT`로 빌드하면 **실패해야** 한다. (`-DNO_ASM`일 때는 해당 없음)
-- RV32나 Cortex-M 컴파일러와 시뮬레이터가 모두 있으면 그쪽도 확인한다.
+- RV32나 Cortex-M 컴파일러와 QEMU가 모두 있으면 그쪽도 확인한다.
 
 ## 5. 보고
 
-설치한 위치, 찾은 컴파일러와 시뮬레이터, 확인 결과(통과/실패/미실행)를 알린다. 스킬이 바로 보이지 않으면 새 대화를 열거나 도구를 다시 시작하도록 안내하고, 자세한 사용법은 `USAGE.md`에 있다고 알린다.
+설치한 위치, 찾은 컴파일러와 QEMU 유무, 확인 결과(통과/실패/미실행)를 알린다. 스킬이 바로 보이지 않으면 새 대화를 열거나 도구를 다시 시작하도록 안내하고, 자세한 사용법은 `USAGE.md`에 있다고 알린다.

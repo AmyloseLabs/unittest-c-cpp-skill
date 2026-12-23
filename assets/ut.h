@@ -29,9 +29,6 @@ int  ut_mem_(const void *a, const void *e, size_t n, const char *file, int line,
 int  ut_str_(const char *a, const char *e, const char *file, int line, const char *expr);
 int  ut_finish(void);
 void ut_puts(const char *s);
-/* For simulators without console or exit code: read this symbol from memory.
- * [0] 0x55540001 = running, 0x5554D09E = finished   [1] tests  [2] failed  [3] skipped */
-extern volatile uint32_t ut_result[4];
 #ifdef UT_BAREMETAL
 void ut_putc(char c);
 #endif
@@ -84,7 +81,6 @@ static int ut_tests, ut_failed, ut_skipped, ut_cur_fail, ut_cur_skip;
 #ifdef __cplusplus
 extern "C" {
 #endif
-volatile uint32_t ut_result[4];
 void ut_puts(const char *s) { while (*s) ut_putc(*s++); }
 
 /* No 64-bit division: some RV32 toolchains ship no matching libgcc. */
@@ -115,7 +111,6 @@ static void ut_fail_(const char *file, int line, const char *expr) {
 void ut_run_(const char *name, void (*fn)(void)) {
     ut_cur_fail = ut_cur_skip = 0;
     ut_tests++;
-    ut_result[0] = 0x55540001u;
     ut_puts("RUN  "); ut_puts(name); ut_putc('\n');
     fn();
     if (ut_cur_fail) ut_failed++; else if (ut_cur_skip) ut_skipped++;
@@ -171,8 +166,6 @@ int ut_finish(void) {
     ut_puts(" passed="); ut_puti_(passed);
     ut_puts(" failed="); ut_puti_(ut_failed);
     ut_puts(" skipped="); ut_puti_(ut_skipped); ut_putc('\n');
-    ut_result[1] = (uint32_t)ut_tests; ut_result[2] = (uint32_t)ut_failed;
-    ut_result[3] = (uint32_t)ut_skipped; ut_result[0] = 0x5554D09Eu;
     if (ut_failed) return ut_failed > 90 ? 90 : ut_failed;
     return passed > 0 ? 0 : 91; /* 91: nothing was actually tested */
 }

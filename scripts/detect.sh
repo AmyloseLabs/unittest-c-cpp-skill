@@ -1,5 +1,5 @@
 #!/bin/sh
-# Lists C/C++/ASM compilers, simulators and build tools, with a small trial
+# Lists C/C++/ASM compilers, QEMU and build tools, with a small trial
 # compile. Read-only apart from the report and a temporary folder. No network,
 # no root.  SPDX: MIT-0
 #   sh detect.sh [--no-save] [extra-dir ...]     (or UT_EXTRA_DIRS=dir1:dir2)
@@ -47,7 +47,7 @@ compiler() {
 }
 while IFS= read -r d; do
     for f in "$d"/*cc "$d"/*clang "$d"/*cc.exe "$d"/*clang.exe "$d"/icc* "$d"/cl* "$d"/arm* "$d"/tiarmclang "$d"/iasm* "$d"/*asm \
-             "$d"/qemu-* "$d"/spike "$d"/renode "$d"/*-run \
+             "$d"/qemu-* \
              "$d"/cmake "$d"/ctest "$d"/ninja "$d"/make "$d"/meson "$d"/gcov "$d"/gcovr "$d"/lcov "$d"/llvm-cov; do
         [ -f "$f" ] && [ -x "$f" ] || continue
         n=${f##*/}; n=${n%.exe}
@@ -55,7 +55,7 @@ while IFS= read -r d; do
             cc|gcc|clang|*-gcc|*-clang) compiler "$f" </dev/null;;
             iccarm|iccriscv|iccavr|icc430|armclang|armcc|cl2000|cl6x|cl430|armcl|tiarmclang) row compiler found-not-tried "$n" "" "$f";;
             nasm|yasm|iasmarm|iasmriscv|armasm) row assembler found-not-tried "$n" "" "$f";;
-            qemu-system-arm|qemu-system-aarch64|qemu-system-riscv32|qemu-system-riscv64|qemu-arm|qemu-riscv32|qemu-riscv64|spike|renode|*-run) row simulator found-not-tried "$n" "" "$f";;
+            qemu-system-arm|qemu-system-aarch64|qemu-system-riscv32|qemu-system-riscv64|qemu-arm|qemu-riscv32|qemu-riscv64) row emulator found-not-tried "$n" "" "$f";;
             cmake|ctest|ninja|make|meson|gcov|gcovr|lcov|llvm-cov) row tool found-not-tried "$n" "" "$f";;
         esac
     done

@@ -1,4 +1,4 @@
-# Lists C/C++/ASM compilers, simulators and build tools on this PC, with a small
+# Lists C/C++/ASM compilers, QEMU and build tools on this PC, with a small
 # trial compile for each compiler it knows how to drive. Read-only apart from the
 # report file and a temporary folder. No network, no admin rights.  SPDX: MIT-0
 #   powershell -NoProfile -ExecutionPolicy Bypass -File detect.ps1 [-ExtraDirs dir1,dir2] [-NoSave]
@@ -40,7 +40,7 @@ $globs = @('C:\msys64\*\bin', 'C:\msys64\opt\*\bin', 'C:\mingw*\bin', 'C:\w64dev
     'C:\GCC\*\bin', 'C:\GCC\*\*\bin', 'C:\SysGCC\*\bin',
     "$env:APPDATA\xPacks\*\*\*\.content\bin", "$env:LOCALAPPDATA\xPacks\*\*\*\.content\bin",
     "$env:USERPROFILE\.platformio\packages\toolchain-*\bin", 'C:\Espressif\tools\*\*\*\bin')
-foreach ($p in $pf) { $globs += "$p\LLVM\bin", "$p\qemu", "$p\CMake\bin", "$p\IAR Systems\*\*\bin", "$p\Arm GNU Toolchain*\*\bin", "$p\GNU Arm Embedded Toolchain\*\bin", "$p\NASM", "$p\Renode" }
+foreach ($p in $pf) { $globs += "$p\LLVM\bin", "$p\qemu", "$p\CMake\bin", "$p\IAR Systems\*\*\bin", "$p\Arm GNU Toolchain*\*\bin", "$p\GNU Arm Embedded Toolchain\*\bin", "$p\NASM" }
 $dirs = @($env:PATH -split ';') + $ExtraDirs + @($ExtraDirs | ForEach-Object { "$_\bin" }) +
     @(Get-Item $globs | Where-Object PSIsContainer | ForEach-Object FullName)
 $seen = @{}
@@ -50,7 +50,7 @@ $dirs = @($dirs | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | ForEach
 $gnu = '^(cc|gcc|clang|.+-(gcc|clang))$'
 $vendor = '^(iccarm|iccriscv|iccavr|icc430|iccrx|iccrl78|armclang|armcc|cl2000|cl6x|cl430|armcl|tiarmclang|ccrx|ccrl|ccrh|dcc|ctc|cctc)$'
 $asm = '^(nasm|yasm|iasmarm|iasmriscv|armasm)$'
-$sim = '^(qemu-system-(arm|aarch64|riscv32|riscv64|avr|tricore)|qemu-(arm|riscv32|riscv64)|spike|renode|cspybat|simulator|.+-run)$'
+$emu = '^(qemu-system-(arm|aarch64|riscv32|riscv64|avr|tricore)|qemu-(arm|riscv32|riscv64))$'
 $tool = '^(cmake|ctest|ninja|make|mingw32-make|meson|gcov|gcovr|llvm-cov|opencppcoverage)$'
 foreach ($d in $dirs) {
     if ($d -like "$env:SystemRoot*") { continue }
@@ -75,7 +75,7 @@ foreach ($d in $dirs) {
         }
         elseif ($n -match $vendor) { Add-Row 'compiler' 'found-not-tried' $n '' $f }
         elseif ($n -match $asm)    { Add-Row 'assembler' 'found-not-tried' $n '' $f }
-        elseif ($n -match $sim)    { Add-Row 'simulator' 'found-not-tried' $n '' $f }
+        elseif ($n -match $emu)    { Add-Row 'emulator' 'found-not-tried' $n '' $f }
         elseif ($n -match $tool)   { Add-Row 'tool' 'found-not-tried' $n '' $f }
     }
 }
