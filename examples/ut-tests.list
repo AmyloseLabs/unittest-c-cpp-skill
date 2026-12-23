@@ -1,0 +1,12 @@
+# Example for scripts/run_tests.ps1 and scripts/run_tests.sh (GCC in PATH)
+[sat_add_c]
+build = gcc -std=c99 -Wall -Wextra -DNO_ASM -I"{root}/../assets" "{root}/test_sat_add.c" "{root}/sat_add.c" -o ut
+run = "{out}/ut"
+
+[sat_add_asm_x64]
+build = gcc -std=c99 -Wall -Wextra -I"{root}/../assets" "{root}/test_sat_add.c" "{root}/sat_add.c" "{root}/sat_add_asm.S" "{root}/../assets/x64/ut_abi.S" -o ut
+run = "{out}/ut"
+
+[ring]
+build = g++ -std=c++11 -Wall -Wextra -I"{root}/../assets" "{root}/test_ring.cpp" -o ut
+run = "{out}/ut"

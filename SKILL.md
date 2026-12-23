@@ -48,6 +48,7 @@ description: C, C++, 어셈블리(x86-64, ARM Cortex-M, RISC-V RV32) 함수와 �
 [references/test-design.md](references/test-design.md)를 참고해 정상값, 경계값, 오류 입력, 상태 변화를 고르고, 항목과 기대값의 근거를 짧게 제시한다. 근거가 분명하면 승인을 기다리지 말고 진행한다.
 
 ### 4. 테스트 작성
+- 모듈마다 테스트 파일을 하나씩 두고 실행 파일도 따로 만든다. 그래야 동시에 실행할 수 있다.
 - 위치는 프로젝트의 기존 테스트 폴더, 없으면 `tests/unit/`이다. 필요한 파일은 `<skill>/assets/`에서 그곳으로 복사해 저장소만으로 다시 실행할 수 있게 한다.
 - 의존 함수는 가짜 함수로 바꾸고, 하드웨어 레지스터 접근은 분리한다. 방법은 test-design.md에 있다.
 - ASM 함수는 결과값과 함께 `UT_ABI_OK`로 레지스터 보존을 검사한다.
@@ -67,6 +68,7 @@ int main(void) { UT_RUN(clamps_at_max); return ut_finish(); }
 ### 5. 빌드와 실행
 - 경고를 켠다(`-Wall -Wextra` 또는 `/W4`). 목록에 `asan`이 있거나 MSVC면 PC용 테스트에 AddressSanitizer도 켠다.
 - 시뮬레이터는 멈출 수 있으므로 **항상 제한 시간을 둔다.**
+- **테스트 실행 파일이 2개 이상이면 동시에 빌드·실행한다.** 프로젝트가 CTest를 쓰면 `ctest -j`, 아니면 `<skill>/scripts/run_tests.ps1` 또는 `run_tests.sh`를 쓴다. 사내 시뮬레이터는 라이선스 때문에 기본 1개씩 실행한다. 방법은 [references/parallel.md](references/parallel.md)에 있다.
 - 통과 조건: `UT_SUMMARY` 줄이 있고 `failed=0`이며, 종료 코드가 0이다. `UT_SUMMARY`가 없으면 중간에 끝난 것이므로 실패다. `skipped`가 0이 아니면 건너뛴 항목을 따로 보고한다.
 - 종료 코드: 1~90 실패한 테스트 수, 91 실제로 통과한 테스트 없음, 99 CPU 예외, 124 제한 시간 초과(`timeout` 사용 시).
 
