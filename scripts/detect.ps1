@@ -2,7 +2,10 @@
 # trial compile for each compiler it knows how to drive. Read-only apart from the
 # report file and a temporary folder. No network, no admin rights.  SPDX: MIT-0
 #   powershell -NoProfile -ExecutionPolicy Bypass -File detect.ps1 [-ExtraDirs dir1,dir2] [-NoSave]
-# Report: <home>\.unittest-c-cpp-skill\toolchains.tsv  (kind, status, target, version, path)
+# Report: <home>\.unittest-c-cpp-skill\toolchains.tsv
+#   (kind, status, target, version, path, in-PATH), then one verdict line for each target:
+#   READY / SETUP (usable after the listed change) / BUILD-ONLY / MISSING
+# Exit code: 0 PC tests can run (READY or SETUP), 1 they cannot.
 param([string[]]$ExtraDirs = @(), [switch]$NoSave)
 $ErrorActionPreference = 'SilentlyContinue'
 $ExtraDirs = @($ExtraDirs | ForEach-Object { $_ -split ',' })   # -File passes one string
@@ -27,13 +30,17 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ut-detect-' + [guid]::NewGuid().To
 [void](New-Item -ItemType Directory $tmp)
 [IO.File]::WriteAllText("$tmp\t.c", "int f(int a){return a+1;}`nint main(void){return f(-1);}`n")
 $rows = New-Object Collections.Generic.List[object]
+$pathDirs = @{}
+foreach ($p in $env:PATH -split ';') { if ($p) { $pathDirs[$p.Trim('"').TrimEnd('\').ToLower()] = $true } }
 function Add-Row($kind, $status, $target, $version, $path) {
-    $rows.Add([pscustomobject]@{ kind = $kind; status = $status; target = $target; version = $version; path = $path })
+    $in = if ($pathDirs[(Split-Path $path).ToLower()]) { 'yes' } else { 'no' }
+    $rows.Add([pscustomobject]@{ kind = $kind; status = $status; target = $target; version = $version; path = $path; inpath = $in })
 }
 
 # --- folders to search: PATH first, then usual install locations
 $pf = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ } | Select-Object -Unique
 $globs = @("$env:USERPROFILE\.unittest-c-cpp-skill\tools\*", "$env:USERPROFILE\.unittest-c-cpp-skill\tools\*\bin",
+    "$env:USERPROFILE\.unittest-c-cpp-skill\tools\*\*\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\*\*\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\*",
     'C:\msys64\*\bin', 'C:\msys64\opt\*\bin', 'C:\mingw*\bin', 'C:\w64devkit\bin',
     'C:\iar\*\*\bin', 'C:\Keil*\ARM\ARMC*\bin', 'C:\Keil*\ARM\*\ARMC*\bin', "$env:LOCALAPPDATA\Keil_v5\ARM\ARMC*\bin",
     'C:\ti\ccs*\ccs\tools\compiler\*\bin', 'C:\ti\*cgt*\bin', 'C:\ti\ccs*\tools\compiler\*\bin',
@@ -76,8 +83,8 @@ foreach ($d in $dirs) {
         }
         elseif ($n -match $vendor) { Add-Row 'compiler' 'found-not-tried' $n '' $f }
         elseif ($n -match $asm)    { Add-Row 'assembler' 'found-not-tried' $n '' $f }
-        elseif ($n -match $emu)    { Add-Row 'emulator' 'found-not-tried' $n '' $f }
-        elseif ($n -match $tool)   { Add-Row 'tool' 'found-not-tried' $n '' $f }
+        elseif ($n -match $emu)    { $r = Invoke-Tool $f '--version'; Add-Row 'emulator' $(if ($r.Code -eq 0) { 'starts' } else { 'FAILED' }) $n (Get-FirstLine $r.Text) $f }
+        elseif ($n -match $tool)   { $r = Invoke-Tool $f '--version'; Add-Row 'tool' $(if ($r.Code -eq 0) { 'starts' } else { 'FAILED' }) $n (Get-FirstLine $r.Text) $f }
     }
 }
 
@@ -98,8 +105,70 @@ if ($vw) {
 }
 Remove-Item -LiteralPath $tmp -Recurse -Force
 
-$lines = @("# host=$env:COMPUTERNAME os=windows date=$(Get-Date -Format s)", "# kind`tstatus`ttarget`tversion`tpath") +
-    @($rows | Sort-Object kind, target, path | ForEach-Object { $_.kind, $_.status, $_.target, $_.version, $_.path -join "`t" })
+# --- verdicts. Rows are in search order, so the first match is the one PATH would give.
+function Get-Ver($row) {
+    if ($row.version -match '\)\s+(\d+(\.\d+)+)' -or $row.version -match '(\d+(\.\d+)+)') { return $Matches[1] }
+    return '?'
+}
+# MSYS2's own usr\bin tools expect POSIX paths and do not suit a native CMake.
+function Find-Row([scriptblock]$test) {
+    $hit = @($rows | Where-Object path -notmatch '\\usr\\bin\\' | Where-Object $test)
+    $first = $hit | Where-Object inpath -eq 'yes' | Select-Object -First 1
+    if ($first) { $first } else { $hit | Select-Object -First 1 }
+}
+$verdict = New-Object Collections.Generic.List[string]
+$bad = @(); $fix = @(); $have = @()     # shared by every CMake based target
+$cmake = Find-Row { $_.kind -eq 'tool' -and $_.target -eq 'cmake' -and $_.status -eq 'starts' }
+if (-not $cmake) { $bad += 'cmake not found' }
+else {
+    $v = Get-Ver $cmake; $have += "cmake $v"; $num = [version]'0.0'; [void][version]::TryParse($v, [ref]$num)
+    if ($num -lt [version]'3.15') { $bad += "cmake $v is older than 3.15" }
+    elseif ($num -lt [version]'3.21') { $fix += "cmake $v has no presets (needs 3.21): use the plain cmake -S/-B commands" }
+    if ($cmake.inpath -eq 'no') { $fix += "add to PATH: $(Split-Path $cmake.path)" }
+}
+$ninja = Find-Row { $_.kind -eq 'tool' -and $_.target -eq 'ninja' -and $_.status -eq 'starts' }
+$mk = Find-Row { $_.kind -eq 'tool' -and $_.target -eq 'mingw32-make' -and $_.status -eq 'starts' }
+$gen = if ($ninja -and ($ninja.inpath -eq 'yes' -or -not $mk -or $mk.inpath -eq 'no')) { $ninja } else { $mk }
+if (-not $gen) { $bad += 'neither ninja nor mingw32-make found' }
+else {
+    $have += "$($gen.target) $(Get-Ver $gen)"
+    if ($gen.target -ne 'ninja') { $fix += 'set the preset generator to "MinGW Makefiles"' }
+    if ($gen.inpath -eq 'no') { $fix += "add to PATH: $(Split-Path $gen.path)" }
+}
+function Add-Verdict([string]$name, [string[]]$has, [string[]]$missing, [string[]]$todo, [bool]$run = $true) {
+    $s = if ($missing) { 'MISSING' } elseif (-not $run) { 'BUILD-ONLY' } elseif ($todo) { 'SETUP' } else { 'READY' }
+    $text = ($has -join ', ')
+    if ($missing) { $text += " | missing: $($missing -join '; ')" }
+    if ($todo) { $text += " | to do: $((@($todo | Select-Object -Unique)) -join '; ')" }
+    $verdict.Add("$s`t$name`t$text"); $script:last = $s
+}
+$gcc = Find-Row { $_.kind -eq 'compiler' -and $_.status -like 'run-ok*' -and $_.path -match '\\(gcc|[^\\]*mingw32-gcc)\.exe$' }
+$b = $bad; $t = $fix; $h = @()
+if (-not $gcc) { $b = @('GCC for this PC (a RISC-V or ARM GCC cannot build PC tests)') + $b }
+else {
+    $h = @("gcc $(Get-Ver $gcc)")
+    if ($gcc.inpath -eq 'no') { $t = @("add to PATH: $(Split-Path $gcc.path)") + $t }
+    if (-not (Test-Path -LiteralPath ($gcc.path -replace 'gcc\.exe$', 'g++.exe'))) { $t += 'no g++: C tests only' }
+    if ($gcc.status -notlike '*asan*') { $h += 'no AddressSanitizer' }
+}
+Add-Verdict 'pc' ($h + $have) $b $t
+$usable = $last -ne 'MISSING'
+foreach ($c in @(@('rv32', '^riscv', 'qemu-system-riscv32', 'RISC-V GCC'), @('cortex-m', '^arm-none-eabi', 'qemu-system-arm', 'arm-none-eabi-gcc'))) {
+    $cc = Find-Row { $_.kind -eq 'compiler' -and $_.status -eq 'compile-ok' -and $_.target -match $c[1] }
+    $qe = Find-Row { $_.kind -eq 'emulator' -and $_.status -eq 'starts' -and $_.target -eq $c[2] }
+    $b = $bad; $t = $fix; $h = @()
+    if (-not $cc) { $b = @($c[3]) + $b }
+    else { $h += "gcc $(Get-Ver $cc)"; if ($cc.inpath -eq 'no') { $t += "configure with -DUT_GCC_DIR=`"$((Split-Path $cc.path) -replace '\\', '/')`"" } }
+    if (-not $qe) { $t += "$($c[2]) not found: tests are built but not run" }
+    else { $h += "qemu $(Get-Ver $qe)"; if ($qe.inpath -eq 'no' -and $qe.path -notmatch '\\Program Files\\qemu\\|\\\.unittest-c-cpp-skill\\tools\\') { $t += "configure with -DUT_QEMU=`"$($qe.path -replace '\\', '/')`"" } }
+    Add-Verdict $c[0] ($h + $have) $b $t ([bool]$qe)
+}
+$ms = Find-Row { $_.kind -eq 'compiler' -and $_.status -eq 'run-ok' -and $_.target -like 'x64-msvc*' }
+if ($ms) { Add-Verdict 'pc-msvc' (@($ms.version) + $have) $bad (@("run first: $($ms.path)") + $fix); if ($last -ne 'MISSING') { $usable = $true } }
+
+$lines = @("# host=$env:COMPUTERNAME os=windows date=$(Get-Date -Format s)", "# kind`tstatus`ttarget`tversion`tpath`tin-PATH") +
+    @($rows | Sort-Object kind, target, path | ForEach-Object { $_.kind, $_.status, $_.target, $_.version, $_.path, $_.inpath -join "`t" }) +
+    @('# verdicts') + $verdict
 $lines
 if (-not $NoSave) {
     $out = Join-Path $env:USERPROFILE '.unittest-c-cpp-skill'
@@ -107,5 +176,6 @@ if (-not $NoSave) {
     [IO.File]::WriteAllLines("$out\toolchains.tsv", $lines, (New-Object Text.UTF8Encoding $false))
     "# saved: $out\toolchains.tsv"
 }
-if (-not ($rows | Where-Object { $_.kind -eq 'compiler' -and $_.status -ne 'compile-FAILED' })) { '# NO USABLE COMPILER FOUND'; exit 1 }
-exit 0
+if ($usable) { exit 0 }
+'# PC TESTS CANNOT RUN: see the MISSING lines'
+exit 1

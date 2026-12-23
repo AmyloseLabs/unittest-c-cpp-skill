@@ -13,7 +13,7 @@
    tests/unit/
      CMakeLists.txt        <- <skill>/assets/cmake/template/CMakeLists.txt
      CMakePresets.json     <- <skill>/assets/cmake/template/CMakePresets.json
-     .gitignore            <- "build/" 한 줄
+     .gitignore            <- "build/"와 "CMakeUserPresets.json"
      ut/                   <- <skill>/assets/ 전체 (ut/cmake/template은 빼도 된다)
      test_<모듈>.c
    ```
@@ -51,6 +51,33 @@ ctest --preset pc
 - 일부만 실행하려면 `ctest --preset pc -R <이름>`을 쓴다.
 - 프리셋은 CMake 3.21 이상과 Ninja가 필요하다. Ninja가 없으면 프리셋의 `generator`를 `MinGW Makefiles`로 바꾼다. CMake가 더 낮으면 `cmake -S . -B build/pc -G "MinGW Makefiles" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++`을 쓴다. Windows에서 생성기를 지정하지 않으면 Visual Studio가 선택될 수 있다.
 - 컴파일러가 `PATH`에 없으면 `toolchains.tsv`의 경로를 쓴다. PC는 `CMAKE_C_COMPILER`에 전체 경로를, RV32와 Cortex-M은 `-DUT_GCC_DIR=<bin 폴더>`를 준다. 개인 PC의 경로는 `CMakePresets.json`이 아니라 `CMakeUserPresets.json`에 적고 저장소에 넣지 않는다.
+
+## 도구 상태에 맞추기
+
+탐지 결과의 `SETUP` 줄에 적힌 `to do`를 다음과 같이 처리한다. 시스템의 `PATH`는 바꾸지 않는다.
+
+| `to do` | 처리 |
+|---|---|
+| `add to PATH: <폴더>` | 아래의 `CMakeUserPresets.json`을 만든다. `cmake` 자체가 `PATH`에 없으면 전체 경로로 실행한다. |
+| `set the preset generator to "MinGW Makefiles"` | `CMakePresets.json`의 `generator`를 바꾼다. |
+| `cmake ... has no presets` | 위 "실행"의 `cmake -S . -B` 명령을 쓴다. 테스트는 `build/pc`에서 `ctest -j 8 --output-on-failure`로 실행한다. |
+| `configure with -DUT_GCC_DIR=...`, `-DUT_QEMU=...` | 구성 명령에 붙이거나 `CMakeUserPresets.json`의 `cacheVariables`에 넣는다. |
+| `no g++: C tests only` | `project(unit_tests C)`로 바꾸고 프리셋의 `CMAKE_CXX_COMPILER`를 지운다. |
+| `run first: ...vcvars64.bat` | `pc-msvc`를 쓸 때만 필요하다. |
+
+`CMakeUserPresets.json`은 이 PC만의 설정이다. `.gitignore`에 추가한다. `;$penv{PATH}` 앞에 필요한 폴더를 적는다.
+```json
+{
+  "version": 3,
+  "configurePresets": [
+    { "name": "pc-local", "inherits": "pc",
+      "environment": { "PATH": "C:/tools/mingw64/bin;$penv{PATH}" } }
+  ],
+  "buildPresets": [ { "name": "pc-local", "configurePreset": "pc-local" } ],
+  "testPresets": [ { "name": "pc-local", "configurePreset": "pc-local", "inherits": "base" } ]
+}
+```
+이후 `pc` 대신 `pc-local`을 쓴다.
 
 ## 판정
 

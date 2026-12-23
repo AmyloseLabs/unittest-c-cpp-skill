@@ -27,12 +27,21 @@ description: C, C++, 어셈블리(x86-64, ARM Cortex-M, RISC-V RV32) 함수와 �
 ### 2. 컴파일러와 실행 수단 선택
 **기본은 CMake + GCC다.** 프로젝트가 다른 구성을 정해 두지 않았으면 PC 테스트는 PC용 GCC와 CMake/CTest로 만들고 실행한다. GCC와 MSVC가 모두 있어도 GCC를 쓴다. MSVC는 PC용 GCC가 없거나 사용자가 지정할 때만 쓴다. `gcc -dumpmachine`이 `riscv...-elf`나 `arm-none-eabi`면 PC용이 아니다.
 
-프로젝트 설정이 항상 우선한다. 설정에 없으면 `~/.unittest-c-cpp-skill/toolchains.tsv`를 읽는다. 파일이 없거나 적힌 경로가 없어졌으면 다시 탐지한다.
+프로젝트 설정이 항상 우선한다. 설정에 없으면 `~/.unittest-c-cpp-skill/toolchains.tsv`를 읽는다. 파일이 없거나, 적힌 경로가 없어졌거나, **도구 문제로 구성·빌드가 실패하면** 다시 탐지한다.
 
 - Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/detect.ps1`
 - Linux/macOS: `sh <skill>/scripts/detect.sh`
 - 스크립트 실행이 막혀 있으면 `gcc --version` 등을 직접 실행해 확인한다.
 - 목록에 없는 설치 폴더는 `-ExtraDirs <폴더>`(Windows) 또는 인자(`detect.sh <폴더>`)로 넘긴다.
+
+탐지 결과 끝의 `# verdicts` 아래에 용도별 준비 상태가 나온다. 사용자에게 도구를 직접 확인하라고 시키지 말고 이 줄대로 처리한다.
+
+| 판정 | 처리 |
+|---|---|
+| `READY` | 그대로 진행한다. |
+| `SETUP` | `to do`의 내용을 AI가 처리하고 진행한다. 방법은 cmake.md의 "도구 상태에 맞추기"에 있다. |
+| `BUILD-ONLY` | QEMU가 없다. [설치를 제안](references/install-qemu.md)하고, 거절하면 "빌드만 확인"으로 진행한다. |
+| `MISSING` | `pc`면 테스트를 실행할 수 없다. [설치를 제안](references/install-tools.md)한다. 이번 작업에 필요 없는 대상이면 무시한다. |
 
 후보가 여럿이고 프로젝트 설정으로도 정할 수 없을 때만 사용자에게 묻는다.
 
