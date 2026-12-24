@@ -26,9 +26,10 @@
 - Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File <설치된 폴더>\scripts\detect.ps1`
 - Linux/macOS: `sh <설치된 폴더>/scripts/detect.sh`
 
-결과는 `~/.unittest-c-cpp-skill/toolchains.tsv`에 저장된다. 끝에 나오는 `READY`/`SETUP`/`BUILD-ONLY`/`MISSING` 줄이 용도별 준비 상태다. **사용자에게 도구나 버전을 직접 확인하라고 시키지 않는다.**
+결과는 `~/.unittest-c-cpp-skill/toolchains.tsv`에 저장된다. 끝에 나오는 `# verdicts` 줄이 이 PC에서 가능한 방법이다. 뜻은 `references/environment.md`에 있다. **사용자에게 도구나 버전을 직접 확인하라고 시키지 않는다.**
 
-- `pc`가 `MISSING`이면 `references/install-tools.md`에 따라 설치를 제안한다.
+- `pc`가 `MISSING`이면 `references/install-tools.md`에 따라 설치를 제안한다. `BUILD-ONLY`면 새 실행 파일이 막힌 것이므로 우회하지 말고 알린다.
+- `DIRECT build`는 문제가 아니다. CMake 없이 진행한다.
 - `SETUP`이면 테스트 프로젝트를 만들 때 AI가 처리할 수 있으므로 설치를 멈추지 않는다. 무엇이 필요한지만 보고한다.
 
  사내 컴파일러가 목록에 없으면 설치 폴더를 사용자에게 물어 `-ExtraDirs`(Windows) 또는 인자(Linux/macOS)로 넘긴다. 회사 정책이 스크립트 실행을 막으면 우회하지 말고, 알려진 컴파일러를 직접 실행해 확인한다.
@@ -39,7 +40,7 @@
 
 ## 4. 확인
 
-CMake와 PC용 GCC가 있으면 `references/cmake.md`의 순서대로 임시 폴더에 테스트 프로젝트를 만들어 `examples/`를 `pc` 프리셋으로 실행한다. CMake가 없으면 `references/targets.md`의 명령으로 직접 빌드한다.
+판정에 나온 PC 컴파일러와 빌드 방법으로 `examples/`를 실행한다. `build`가 `READY`나 `SETUP`이면 `references/cmake.md`의 순서대로 임시 폴더에 테스트 프로젝트를 만들고, `DIRECT`면 `references/targets.md`의 명령으로 직접 빌드한다.
 
 - `test_sat_add.c`: 통과해야 한다. 어셈블리를 지원하지 않는 환경이면 `-DNO_ASM`을 붙이고 `sat_add.c`만 링크한다.
 - 같은 테스트를 `BREAK_RESULT`를 정의해 빌드하면 **실패해야** 한다. (`-DNO_ASM`일 때는 해당 없음)

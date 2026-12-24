@@ -1,0 +1,28 @@
+# Items of references/checklist.md. Read by check_tests.sh and check_tests.ps1.
+# id <space> always | extended regular expression looked for in the target source
+#   (lower case, comments and string literals removed). Found: the item must be answered.
+dep-fail always
+fail-state always
+null-empty always
+limits always
+exact-edge always
+stale always
+bounds always
+callers always
+length (len|length|size|count|cnt|num|sz)[a-z0-9_]* *[-+<>=)]|memcpy|memmove
+distinct \[ *0 *\].*|\.(x|y|z|lat|lon)[^a-z0-9_]|_(x|y|z)[^a-z0-9_]
+real-size - +1u? *[);]|[a-z_]-1u? *[);]|% *[a-z(]|\{ *-?[0-9][^}]*,|#define +[a-z0-9_]+ +\(?[0-9]
+width uint(16|32|64)_t|unsigned|0x[0-9a-f]+
+ring head|tail|rear|front|(read|write|rd|wr)_?(idx|index|pos|ptr)
+divide [a-z0-9_)] *[/%]=? *[a-z(]
+float (^|[^a-z0-9_])(float|double)|float(32|64)_t|(sin|cos|tan|sqrt|atan2?|acos|asin|pow|floor)f? *\(
+shift [a-z0-9_)] *(<<|>>)=? *[(0-9a-z]
+endian (<<|>>) *(8|16|24)([^0-9]|$)|hton|ntoh|packed|endian|\( *u?int(16|32|64)_t *\*
+time tick|week|leap|year|month|epoch|julian|elapsed|timeout|_ms([^a-z]|$)
+state switch *\(|enum
+crc crc|checksum|chksum|parity
+text strlen|str[n]?cpy|str[n]?cat|sprintf|strto|ato[ifl] *\(|sto[ifdlu]+ *\(|std::string|sscanf
+partial-io (^|[^a-z0-9])(read|write|recv|send|ioctl)[a-z0-9_]* *\(|_(read|write|recv|send)[a-z0-9_]* *\(
+loop while *\(|for *\( *;|do *\{
+class class +[a-z]|operator *=|(^|[^a-z0-9_])(new|delete)([^a-z0-9_]|$)
+asm (^|[^a-z0-9_])_*asm_*([^a-z0-9_]|$)|\.global|\.globl

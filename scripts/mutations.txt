@@ -1,0 +1,25 @@
+# Faults that mutate.sh and mutate.ps1 try, one at a time. Fields are separated by tabs:
+# name, regular expression (comments and strings are blanked first), text to replace, new text.
+# @num: add 1 to the number found.  @line: replace the whole statement.
+eq	==	==	!=
+ne	!=	!=	==
+le	<=	<=	<
+ge	>=	>=	>
+lt	[a-zA-Z0-9_)] < 	<	<=
+gt	[a-zA-Z0-9_)] > 	>	>=
+and	&&	&&	||
+or	\|\|	||	&&
+plus	[a-zA-Z0-9_)\]] \+ 	+	-
+minus	[a-zA-Z0-9_)\]] - 	-	+
+addto	\+=	+=	-=
+mask	[a-zA-Z0-9_)] & [a-zA-Z0-9_(~]	&	|
+index0	\[0[uU]?\]	0	1
+index1	\[[1-9][uU]?\]	[	[0*
+true	(^|[^a-zA-Z0-9_])true([^a-zA-Z0-9_]|$)	true	false
+false	(^|[^a-zA-Z0-9_])false([^a-zA-Z0-9_]|$)	false	true
+not	if *\(!	(!	(
+skip-if	if *\([a-zA-Z_]	(	(0 && 
+shift	<< *[0-9(]	<<	>>
+const	[=<>+(,-] *(0x[0-9a-fA-F]+|[1-9][0-9]*)[uU]?[lL]* *[;),]	@num	+1
+no-assign	^[ \t]+(this->)?[a-zA-Z_][a-zA-Z0-9_.>\[\]-]* [+|&-]?= [^=].*;[ \t]*$	@line	;
+no-call	^[ \t]+[a-zA-Z_][a-zA-Z0-9_:.>-]*\(.*\);[ \t]*$	@line	;

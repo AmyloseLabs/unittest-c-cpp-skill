@@ -2,7 +2,10 @@
 
 | 증상 | 원인과 조치 |
 |---|---|
-| `PC TESTS CANNOT RUN` | `MISSING pc` 줄에 이유가 있다. 특이한 위치에 설치했는지 묻고 `-ExtraDirs`로 넘긴다. 정말 없으면 install-tools.md에 따라 설치를 제안한다. 거절하면 테스트 코드만 작성하고 "미실행"으로 보고한다. |
+| `MISSING pc` | 특이한 위치에 설치했는지 묻고 `-ExtraDirs`로 넘긴다. 정말 없으면 install-tools.md에 따라 설치를 제안한다. 거절하면 environment.md의 "실행할 수 없을 때"를 따른다. |
+| `BUILD-ONLY pc` | 빌드는 되지만 새 실행 파일이 실행되지 않는다. 보안 정책일 수 있으므로 우회하지 않는다. 임시 폴더만 막힌 경우도 있으니 프로젝트의 빌드 폴더에서 한 번 확인한다. |
+| `trial compile failed` | 보통 라이선스나 필수 옵션 문제다. 뒤에 적힌 오류를 보고 프로젝트의 빌드 명령으로 다시 시험한다. |
+| `No such file: FreeRTOS.h`, `termios.h` 등 | PC에 없는 헤더다. pc-porting.md의 "없는 헤더"를 따른다. |
 | 목록에 `found-not-tried` | 이름만 찾았고 시험 빌드는 하지 않았다. IAR, Keil, TI, 제조사 컴파일러는 라이선스와 옵션이 필요하므로 프로젝트 빌드 명령을 따른다. |
 | GCC 확장을 모르는 컴파일러 | `ut.h`는 표준 C99로 작성했다. `ut_abi.S`와 `board.c`는 GNU 문법이므로 그 컴파일러용으로 옮기거나 레지스터 검사를 "미실행"으로 둔다. |
 | `gcc`가 아무 메시지 없이 실패 (Windows) | 컴파일러 폴더의 DLL을 못 찾았다. 그 `bin` 폴더를 `PATH` 맨 앞에 둔다. |
@@ -19,6 +22,9 @@
 | `UT_TRAP mcause=0x5`, `0x7` | 잘못된 주소를 읽거나 썼다. 하드웨어 레지스터 접근이 가짜로 바뀌었는지 본다. |
 | QEMU가 `could not load kernel` | Windows의 QEMU는 한글 등이 든 경로를 열지 못한다. 실행 파일이 있는 폴더로 옮겨 파일 이름만 넘긴다. CMake 구성은 이미 그렇게 한다. |
 | `UT_SUMMARY`가 없음 | 중간에 비정상 종료했다. 마지막 `RUN` 줄의 테스트가 원인이다. |
+| Windows 오류 창이 뜬다("메모리를 참조했습니다", "DLL이 없어...") | 누를 때까지 테스트가 멈춘다. `ut.h`를 쓰는 테스트와 이 스킬의 스크립트는 창을 끈다. 실행 파일을 직접 실행했거나 `ut.h`를 쓰지 않는 프로그램이면 `verify`나 `run_tests`로 실행한다. Windows 전체 설정은 바꾸지 않는다. |
+| AI 서비스가 요청을 거절하거나 작업이 중단됨 | 우회하려고 내용을 숨기거나 바꿔 말하지 않는다. `findings.md`와 `UT-REPORT.md`에 남은 결과로 이어서 진행하거나, 다른 모델에 맡기거나, 서비스 제공자에게 접근 권한을 요청한다. |
+| 처리되지 않은 예외 | `exception left the test`로 나온다. 그 테스트만 실패하고 나머지는 계속된다. |
 | 최적화 옵션에 따라 결과가 다름 | 정의되지 않은 동작이나 `volatile` 누락일 가능성이 크다. `-O0`, `-O2` 결과를 모두 보고한다. |
 | PowerShell에 `timeout` 명령이 다름 | `$p = Start-Process <실행 파일> -ArgumentList '<인자>' -NoNewWindow -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(20000)) { $p.Kill() }; $p.ExitCode`를 쓴다. |
 | PowerShell에서 `-Wl,...`이나 `-specs=...`가 쪼개짐 | 인자를 작은따옴표로 감싼다. |

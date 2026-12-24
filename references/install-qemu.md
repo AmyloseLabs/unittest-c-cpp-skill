@@ -4,7 +4,7 @@
 
 **모두** 해당할 때만 한 번 제안한다.
 - RV32나 Cortex-M의 ASM, 인라인 ASM, intrinsic을 실행해야 한다. C/C++ 로직만 시험하면 PC에서 실행하므로 제안하지 않는다.
-- 다시 탐지해도 `toolchains.tsv`에 필요한 `qemu-system-riscv32` 또는 `qemu-system-arm`이 없다.
+- 다시 조사해도 `toolchains.tsv`에 필요한 `qemu-system-riscv32` 또는 `qemu-system-arm`이 없다.
 
 거절하면 같은 대화에서 다시 묻지 않고 "빌드만 확인"으로 진행한다. 이미 QEMU가 있으면 버전이 낮아도 임의로 올리지 않는다.
 

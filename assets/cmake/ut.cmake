@@ -6,10 +6,14 @@
 #
 #   ut_add_test(<name> SOURCES <files...> [INCLUDES <dirs...>] [DEFINES <defs...>]
 #               [OPTIONS <compile options...>] [LIBS <libraries...>]
-#               [TIMEOUT <seconds>] [SERIAL])
+#               [TIMEOUT <seconds>] [SERIAL] [EACH] [GUARD] [GUARD_MALLOC])
 #
 # Each test is its own program, so "ctest -j" can run them at the same time.
 # SERIAL: never at the same time as another test.
+# EACH: (PC) every UT_RUN(name) becomes a CTest test of its own, so a crash loses only one.
+#       main must call ut_init(argc, argv).
+# GUARD: adds ut_guard.c (PC only). GUARD_MALLOC: the code under test also gets its malloc
+#        memory from there; not used where AddressSanitizer already does this.
 # UT_TARGET is "pc", "rv32" or "cortex-m" (set by the toolchain files).
 get_filename_component(UT_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 include(CMakeParseArguments)
@@ -108,7 +112,7 @@ if(NOT UT_TARGET STREQUAL "pc")
 endif()
 
 function(ut_add_test name)
-  cmake_parse_arguments(T "SERIAL" "TIMEOUT" "SOURCES;INCLUDES;DEFINES;OPTIONS;LIBS" ${ARGN})
+  cmake_parse_arguments(T "SERIAL;EACH;GUARD;GUARD_MALLOC" "TIMEOUT" "SOURCES;INCLUDES;DEFINES;OPTIONS;LIBS" ${ARGN})
   if(T_UNPARSED_ARGUMENTS OR NOT T_SOURCES)
     message(FATAL_ERROR "ut_add_test(${name}): needs SOURCES; not understood: '${T_UNPARSED_ARGUMENTS}'")
   endif()
@@ -118,6 +122,16 @@ function(ut_add_test name)
   add_executable(${name} ${T_SOURCES})
   if(TARGET ut_support)
     target_sources(${name} PRIVATE $<TARGET_OBJECTS:ut_support>)
+  endif()
+  if(T_GUARD OR T_GUARD_MALLOC)
+    if(NOT UT_TARGET STREQUAL "pc")
+      message(FATAL_ERROR "ut_add_test(${name}): GUARD works on the PC only; register it inside if(UT_TARGET STREQUAL \"pc\")")
+    endif()
+    target_sources(${name} PRIVATE "${UT_ROOT}/ut_guard.c")
+    if(T_GUARD_MALLOC AND NOT MSVC AND NOT APPLE AND NOT UT_HAVE_ASAN)
+      set_property(TARGET ${name} APPEND PROPERTY COMPILE_DEFINITIONS UT_GUARD_MALLOC)
+      target_link_options(${name} PRIVATE -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=realloc -Wl,--wrap=free)
+    endif()
   endif()
   target_include_directories(${name} PRIVATE "${UT_ROOT}" ${T_INCLUDES})
   target_compile_definitions(${name} PRIVATE ${T_DEFINES})
@@ -129,7 +143,24 @@ function(ut_add_test name)
     target_compile_options(${name} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions> $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
     set_target_properties(${name} PROPERTIES SUFFIX .elf)
   endif()
-  if(NOT UT_TARGET STREQUAL "pc" AND CMAKE_CROSSCOMPILING_EMULATOR)
+  set(tests ${name})
+  if(T_EACH AND UT_TARGET STREQUAL "pc")
+    set(tests)
+    foreach(src ${T_SOURCES})
+      get_filename_component(src "${src}" ABSOLUTE)
+      set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${src}")
+      file(STRINGS "${src}" lines REGEX "UT_RUN\\([A-Za-z0-9_ ]+\\)")
+      string(REGEX MATCHALL "UT_RUN\\([A-Za-z0-9_ ]+\\)" lines "${lines}")
+      foreach(line ${lines})
+        string(REGEX REPLACE "UT_RUN\\( *([A-Za-z0-9_]+) *\\)" "\\1" case "${line}")
+        list(APPEND tests ${name}.${case})
+        add_test(NAME ${name}.${case} COMMAND ${name} ${case})
+      endforeach()
+    endforeach()
+    if(NOT tests)
+      message(FATAL_ERROR "ut_add_test(${name}): EACH found no UT_RUN(name) in the sources")
+    endif()
+  elseif(NOT UT_TARGET STREQUAL "pc" AND CMAKE_CROSSCOMPILING_EMULATOR)
     # Relative file name: QEMU on Windows cannot open non-ASCII paths.
     add_test(NAME ${name} COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE_NAME:${name}>
       WORKING_DIRECTORY $<TARGET_FILE_DIR:${name}>)
@@ -139,12 +170,12 @@ function(ut_add_test name)
   # The summary line proves the program got to the end. Crashes and time-outs
   # fail as well. CTest ignores the exit code once PASS_REGULAR_EXPRESSION is set,
   # so reports printed after the summary (LeakSanitizer) are matched by text.
-  set_tests_properties(${name} PROPERTIES
+  set_tests_properties(${tests} PROPERTIES
     TIMEOUT ${T_TIMEOUT}
     PASS_REGULAR_EXPRESSION "UT_SUMMARY tests=[0-9]+ passed=[1-9][0-9]* failed=0 "
     FAIL_REGULAR_EXPRESSION "UT_TRAP;ERROR: [A-Za-z]+Sanitizer;runtime error: ;UT_SUMMARY tests=[0-9]+ passed=[0-9]+ failed=[1-9]")
   if(T_SERIAL)
-    set_tests_properties(${name} PROPERTIES RUN_SERIAL TRUE)
+    set_tests_properties(${tests} PROPERTIES RUN_SERIAL TRUE)
   endif()
   if(NOT UT_TARGET STREQUAL "pc" AND NOT CMAKE_CROSSCOMPILING_EMULATOR)
     set_tests_properties(${name} PROPERTIES DISABLED TRUE)

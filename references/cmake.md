@@ -6,6 +6,7 @@
 
 ## 만드는 순서
 
+0. 판정이 `DIRECT build`면 이 문서 대신 [parallel.md](parallel.md)의 `ut-tests.list`를 쓴다. 복사하는 파일은 같다.
 1. **이미 있는지 본다.** 프로젝트에 CTest나 GoogleTest 등의 테스트 구성이 있으면 거기에 추가하고 아래는 건너뛴다. `tests/unit/ut/cmake/ut.cmake`가 있으면 이미 만든 것이므로 `ut_add_test` 줄만 추가한다.
 2. **제품 빌드 설정을 읽는다.** 대상 파일의 include 경로, `-D` 매크로, C/C++ 표준, `-march`/`-mabi`/`-mcpu`를 `compile_commands.json`, `CMakeLists.txt`, Makefile, `.vscode/`에서 찾는다.
 3. **복사한다.** 기본 위치는 `tests/unit/`이다. 같은 이름의 파일이 있으면 덮어쓰지 않는다.
@@ -24,6 +25,7 @@
      INCLUDES ../../include
      DEFINES  FILTER_TAPS=8)
    ```
+   `EACH`는 테스트마다 따로 실행해 비정상 종료가 나도 나머지를 살린다. `GUARD`, `GUARD_MALLOC`은 버퍼 밖 읽기를 잡는다([pc-porting.md](pc-porting.md)). 제품의 C++ 표준은 `set(CMAKE_CXX_STANDARD 17)`처럼 맞춘다.
    C++을 쓰지 않고 `g++`도 없으면 `project(unit_tests C)`로 바꾸고 프리셋의 `CMAKE_CXX_COMPILER`를 지운다. C 표준은 `set(CMAKE_C_STANDARD 11)`처럼 제품과 맞춘다.
 5. **RV32나 Cortex-M을 쓰면** 프리셋의 `UT_MARCH`/`UT_MABI`, 또는 `UT_CPU_FLAGS`/`UT_QEMU_MACHINE`을 제품 값으로 바꾼다. 대상 CPU의 ASM은 `if(UT_TARGET STREQUAL "rv32")` 안에 등록한다.
 6. **실행해서 확인한다.** 빌드 오류는 직접 고친다. 테스트가 결함을 잡는지도 확인한다(SKILL.md 6단계).
@@ -40,11 +42,12 @@ ctest --preset pc
 
 | 프리셋 | 용도 |
 |---|---|
-| `pc` | **기본.** PC용 GCC, 오류 검사 켜짐 |
+| `pc` | PC용 GCC, 오류 검사 켜짐. Clang은 구성할 때 `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++`를 붙인다 |
+| `pc-O2` | 위와 같고 최적화를 켬. `pc`와 함께 실행한다 |
 | `pc-coverage` | 커버리지 측정, 오류 검사 꺼짐 |
 | `rv32` | RISC-V GCC로 빌드해 QEMU에서 실행 |
 | `cortex-m` | ARM GCC로 빌드해 QEMU에서 실행 |
-| `pc-msvc` | MSVC. `vcvars64.bat`을 실행한 `cmd`에서 쓴다. |
+| `pc-msvc`, `pc-msvc-O2` | MSVC, AddressSanitizer 켜짐. `vcvars64.bat`(32비트는 `vcvars32.bat`)을 실행한 `cmd`에서 쓴다. |
 
 - C 로직은 `rv32`로 시험하더라도 `pc`로도 반드시 실행한다. QEMU에서는 배열 범위 초과 같은 오류가 드러나지 않고 통과할 수 있다.
 - 동시 실행 개수는 프리셋에 8로 되어 있다. `ctest --preset pc -j 16`처럼 바꾼다.
@@ -62,7 +65,7 @@ ctest --preset pc
 | `set the preset generator to "MinGW Makefiles"` | `CMakePresets.json`의 `generator`를 바꾼다. |
 | `cmake ... has no presets` | 위 "실행"의 `cmake -S . -B` 명령을 쓴다. 테스트는 `build/pc`에서 `ctest -j 8 --output-on-failure`로 실행한다. |
 | `configure with -DUT_GCC_DIR=...`, `-DUT_QEMU=...` | 구성 명령에 붙이거나 `CMakeUserPresets.json`의 `cacheVariables`에 넣는다. |
-| `no g++: C tests only` | `project(unit_tests C)`로 바꾸고 프리셋의 `CMAKE_CXX_COMPILER`를 지운다. |
+| 판정에 `C only` | `project(unit_tests C)`로 바꾸고 프리셋의 `CMAKE_CXX_COMPILER`를 지운다. |
 | `run first: ...vcvars64.bat` | `pc-msvc`를 쓸 때만 필요하다. |
 
 `CMakeUserPresets.json`은 이 PC만의 설정이다. `.gitignore`에 추가한다. `;$penv{PATH}` 앞에 필요한 폴더를 적는다.
@@ -100,7 +103,7 @@ QEMU가 없으면 `Not Run (Disabled)`로 나온다. 종료 코드와 관계없�
 | `malloc` 메모리 범위 초과, 해제 후 사용 | 잡음 | **못 잡음** |
 
 - MinGW에서 검사에 걸리면 설명 없이 `Exception: Illegal`로 끝난다. 위치는 `gdb`가 있으면 `gdb -batch -ex run -ex bt <실행 파일>`로 찾는다.
-- MinGW에서 못 잡는 오류는 버퍼 앞뒤에 표시값을 두고 `UT_EQ_MEM`으로 확인한다.
+- MinGW에서 못 잡는 오류는 `ut_guard.h`로 잡는다([pc-porting.md](pc-porting.md)). 앞뒤에 표시값을 두고 `UT_EQ_MEM`으로 보는 방법은 넘쳐 **쓰기**만 찾고 읽기는 찾지 못한다.
 - 제품이 정수 오버플로를 일부러 쓰고 `-fwrapv`로 빌드하면 `OPTIONS -fwrapv`를 준다.
 
 ## 커버리지

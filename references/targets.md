@@ -63,11 +63,18 @@ timeout 20 qemu-system-arm -M mps2-an386 -display none -monitor none -serial non
 
 RAM은 기본 16KB다. mps2에서 더 필요하면 `-Wl,--defsym=UT_RAM_SIZE=0x100000`을 준다.
 
-## QEMU가 없을 때
+## 실행 수단이 없을 때
 
 - C/C++ 로직은 PC용 컴파일러로 PC에서 시험한다. QEMU가 필요 없다.
 - C 안의 인라인 ASM과 intrinsic은 그 부분만 같은 동작의 C 함수로 바꿔 나머지 로직을 PC에서 시험한다. 바꾼 부분 자체는 시험한 것이 아니므로 보고에 적는다.
 - ASM 함수는 C 기준 구현과 시험 항목까지 작성하고 대상 컴파일러로 빌드만 한다. "빌드만 확인"으로 보고한다.
+- 제품 옵션으로 만든 어셈블리 목록(GCC `-S`나 `objdump -d`, TI `-k`)에서 의도한 명령이 나왔는지, 보존 레지스터를 저장한 만큼 복원하는지, 스택 정렬이 맞는지 본다.
+- 자료형과 구조체 배치는 실행하지 않아도 확인된다. 틀리면 컴파일이 실패한다.
+  ```c
+  UT_STATIC(header_size, sizeof(header_t) == 12);
+  UT_STATIC(header_len,  offsetof(header_t, length) == 4);
+  ```
+- 이 방법으로는 연산 결과, 상태 플래그, 정렬 예외, 읽으면 지워지는 비트, 메모리 순서, 타이밍을 알 수 없다. 미실행으로 남긴다.
 
 ## 레지스터 보존 검사 (`ut_abi_call`)
 

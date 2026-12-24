@@ -1,6 +1,6 @@
 # PC용 GCC, CMake, Ninja 설치 (Windows, 사용자 승인 후)
 
-탐지 결과에서 `pc`가 `MISSING`일 때 한 번 제안한다. 회사에서 정한 컴파일러나 설치 방법이 있으면 그것이 우선이므로 먼저 묻는다. 거절하면 테스트 코드만 작성하고 "미실행"으로 보고한다.
+탐지 결과에서 `pc`가 `MISSING`일 때 한 번 제안한다. `build`가 `DIRECT`인 것은 제안할 이유가 아니다. CMake 없이도 실행할 수 있다. 회사에서 정한 컴파일러나 설치 방법이 있으면 그것이 우선이므로 먼저 묻는다. 거절하면 environment.md의 "실행할 수 없을 때"를 따른다.
 
 **RISC-V나 ARM용 GCC로는 PC에서 테스트를 실행할 수 없다.** 그래서 PC용 GCC가 따로 필요하다. 기존 교차 컴파일러는 지우거나 바꾸지 않는다.
 
@@ -31,7 +31,7 @@ winget install --id <패키지> --exact --source winget --accept-source-agreemen
 
 ## 설치한 뒤
 
-1. 탐지 스크립트를 다시 실행한다. `pc`가 `READY`나 `SETUP`이어야 한다.
+1. 탐지 스크립트를 다시 실행한다. `pc`가 `READY`여야 한다.
 2. `SETUP`이면 cmake.md의 "도구 상태에 맞추기"대로 처리한다. 새로 바뀐 `PATH`는 VS Code를 다시 시작해야 보인다.
 3. INSTALL.md의 "확인"을 실행하고 결과를 보고한다.
 

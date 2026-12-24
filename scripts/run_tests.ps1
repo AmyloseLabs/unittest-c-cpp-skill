@@ -4,6 +4,9 @@
 # List format and result rules: references/parallel.md
 # Exit code: 0 every test passed, 1 otherwise, 2 usage or list error.
 param([Parameter(Mandatory = $true)][string]$List, [int]$Jobs = 0, [int]$Timeout = 60, [string]$Out = '')
+# No error windows: programs started from here inherit this. It also covers the "DLL not found"
+# window, which appears before a program can turn it off itself. Not fatal where it is blocked.
+try { Add-Type -Namespace Ut -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);' -ErrorAction Stop; [void][Ut.Native]::SetErrorMode(0x8003) } catch { }
 $ErrorActionPreference = 'Stop'
 function Stop-Usage([string]$m) { [Console]::Error.WriteLine("run_tests: $m"); exit 2 }
 if (-not (Test-Path -LiteralPath $List -PathType Leaf)) { Stop-Usage "list not found: $List" }
@@ -47,6 +50,12 @@ if (Test-Path -LiteralPath $Out) {
 [void](New-Item -ItemType Directory -Force $Out); [IO.File]::WriteAllText($marker, '')
 foreach ($x in $tests) { [void](New-Item -ItemType Directory $x.Dir) }
 
+# A program started by a test may still hold its log open (vcvars leaves one behind).
+function Read-Log([string]$path) {
+    $s = New-Object IO.FileStream $path, ([IO.FileMode]::Open), ([IO.FileAccess]::Read), ([IO.FileShare]'ReadWrite, Delete')
+    $r = New-Object IO.StreamReader $s, ([Text.Encoding]::Default)
+    try { $r.ReadToEnd() } finally { $r.Dispose() }
+}
 $running = New-Object Collections.ArrayList
 function Start-Step($x, [string]$step) {
     $cmds = if ($step -eq 'build') { $x.Build } else { $x.Run }
@@ -58,7 +67,7 @@ function Start-Step($x, [string]$step) {
     [IO.File]::WriteAllLines("$($x.Dir)\$step.bat", $bat, [Text.Encoding]::Default)
     $si = New-Object Diagnostics.ProcessStartInfo "$env:SystemRoot\System32\cmd.exe", "/d /c `".\$step.bat >$step.log 2>&1 <nul`""
     $si.UseShellExecute = $false; $si.CreateNoWindow = $true; $si.WorkingDirectory = $x.Dir
-    $si.EnvironmentVariables['UT_ROOT'] = $root; $si.EnvironmentVariables['UT_OUT'] = $x.Dir
+    $si.EnvironmentVariables['UT_ROOT'] = $root; $si.EnvironmentVariables['UT_OUT'] = $x.Dir; $si.EnvironmentVariables['VSCMD_SKIP_SENDTELEMETRY'] = '1'
     $limit = if ($step -eq 'build') { 600 } else { $x.Timeout }
     [void]$running.Add([pscustomobject]@{ Test = $x; Step = $step; Limit = $limit; Watch = [Diagnostics.Stopwatch]::StartNew(); Proc = [Diagnostics.Process]::Start($si) })
 }
@@ -73,11 +82,11 @@ function Complete-Step($r, [bool]$late) {
         return
     }
     $passed = 0; $failed = 0; $skipped = 0; $n = 0
-    foreach ($m in [regex]::Matches([IO.File]::ReadAllText("$($x.Dir)\run.log"), 'UT_SUMMARY tests=\d+ passed=(\d+) failed=(\d+) skipped=(\d+)')) {
+    foreach ($m in [regex]::Matches((Read-Log "$($x.Dir)\run.log"), 'UT_SUMMARY tests=\d+ passed=(\d+) failed=(\d+) skipped=(\d+)')) {
         $n++; $passed += [int]$m.Groups[1].Value; $failed += [int]$m.Groups[2].Value; $skipped += [int]$m.Groups[3].Value
     }
     $x.Note = if ($n) { "passed=$passed failed=$failed skipped=$skipped" } else { '' }
-    if ($rc -ne 0) { $x.Status = 'FAIL'; $x.Note = ("$($x.Note) exit code $rc" + $(if (-not $n -and $x.Summary -eq 'yes') { ', no UT_SUMMARY' })).Trim() }
+    if ($rc -ne 0) { $x.Status = 'FAIL'; $x.Note = ("$($x.Note) exit code $rc" + $(if ($rc -eq -1073741515) { ' (a DLL was not found)' }) + $(if (-not $n -and $x.Summary -eq 'yes') { ', no UT_SUMMARY' })).Trim() }
     elseif ($x.Summary -eq 'no') { $x.Status = 'PASS'; $x.Note = "$($x.Note) judged by exit code only".Trim() }
     elseif (-not $n) { $x.Status = 'FAIL'; $x.Note = 'no UT_SUMMARY: the program did not finish' }
     elseif ($failed) { $x.Status = 'FAIL' }
@@ -109,7 +118,7 @@ finally { foreach ($r in @($running)) { Stop-Tree $r.Proc } }
 foreach ($x in $tests | Where-Object { $_.Status -ne 'PASS' }) {
     $log = if (Test-Path -LiteralPath "$($x.Dir)\run.log") { "$($x.Dir)\run.log" } else { "$($x.Dir)\build.log" }
     "--- $($x.Name): $log"
-    [IO.File]::ReadAllLines($log, [Text.Encoding]::Default) | Select-Object -Last 20
+    (Read-Log $log).TrimEnd() -split "`r?`n" | Select-Object -Last 20
 }
 $count = { param($s) @($tests | Where-Object Status -eq $s).Count }
 $ok = & $count 'PASS'
