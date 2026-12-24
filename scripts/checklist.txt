@@ -23,7 +23,7 @@ time (^|[^a-z])tick|tick(s|count|[^a-z]|$)|week|leap|year|month|epoch|julian|ela
 state switch *\(|enum
 crc (^|[^>.a-z0-9_])crc([^a-z]|$)|[a-z]_?crc|crc_?[a-z0-9]|checksum|chksum|parity[a-z0-9_]* *\(
 text strlen|str[n]?cpy|str[n]?cat|sprintf|strto|ato[ifl] *\(|sto[ifdlu]+ *\(|std::string|sscanf
-partial-io (^|[^a-z0-9_])(f_?)?(read|write|recv|recvfrom|send|sendto|ioctl|readsome) *\(|(bytes?|cnt|count|ret|res|len|size|num) *= *[^;=]*(read|write|recv|send)[a-z0-9_]* *\(|(read|write|recv|send)[a-z0-9_]* *\([^)]*(len|size|count|cnt|buf)
+partial-io (^|[^a-z0-9_])(f_?)?(read|write|recv|recvfrom|send|sendto|ioctl|readsome) *\(|(bytes?|cnt|count|ret|res|len|size|num) *= *([^;=]*[^h;=])?(read|write|recv|send)[a-z0-9_]* *\(|[^h](read|write|recv|send)[a-z0-9_]* *\([^)]*(len|size|count|cnt|buf)
 loop while *\(|for *\( *;|do *\{
 lock mutex|lock_guard|semaphore|critical_?section|entercritical|std::thread|pthread_|std::async|(^|[^a-z])(isr|irq)([^a-z]|$)|(^|[^a-z0-9_])volatile +(bool|int)([^a-z0-9_]|$)
 class class +[a-z]|operator *=|(^|[^a-z0-9_])(new|delete)([^a-z0-9_]|$)
