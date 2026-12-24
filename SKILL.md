@@ -25,6 +25,7 @@ description: C, C++, 어셈블리(x86-64, ARM Cortex-M, RISC-V RV32) 함수와 �
   1. **근거**: 사용자 설명 → 사양서 → 헤더 주석 → 호출하는 쪽의 사용법. 구현 코드는 기대값의 근거가 아니다.
   2. **추측**: 함수 이름, 자료형, 짝이 되는 함수, 비슷한 함수, 분야의 상식으로 원래 의도를 추측한다. **주석은 오래됐거나 틀릴 수 있으므로** 근거가 있어도 추측한 의도와 비교한다.
 - 둘이 같으면 근거로, 근거가 없으면 추측으로 시험한다. 둘이 어긋나면 "주석과 코드 불일치"로 시험하고 보고한다. 추측했다고 멈추거나 묻지 않는다. 쓰는 법은 checklist.md 2절에 있다.
+- **제품 소스의 컴파일 경고를 먼저 읽는다.** 프로젝트의 컴파일러나 PC의 GCC로 `-O2 -Wall -Wextra`(`/W4`)를 켜고 대상 파일을 컴파일한다. `-w`로 끄지 않는다. `==` 대신 쓴 `=`, `& … ==`의 우선순위, 부호 다른 비교(`-1 > 0u`), 초기화 누락은 경고만으로 드러난다. 경고마다 결함인지 판단해 시험 항목에 넣는다. 이미 설치된 `clang-tidy`나 `cppcheck`가 있으면 함께 쓴다(이름 없는 `lock_guard`는 GCC가 경고하지 않는다).
 - 빌드 설정(Makefile, CMakeLists.txt, `compile_commands.json`, IDE 프로젝트)에서 컴파일러, `-D` 매크로, include 경로, CPU 옵션(`-march`, `-mabi`, `-mcpu`)을 읽는다.
 
 ### 2. 환경 조사와 수단 선택
@@ -84,7 +85,7 @@ int main(int argc, char **argv) { ut_init(argc, argv); UT_RUN(clamps_at_max); re
 검사 매크로(실제값, 기대값 순): `UT_TRUE` `UT_FALSE` `UT_EQ_INT` `UT_EQ_HEX`(부호 없는 값) `UT_EQ_MEM` `UT_EQ_STR` `UT_NEAR`(실수), `UT_REQUIRE`(실패 시 그 테스트 중단), `UT_SKIP`. C++은 `UT_THROWS(식, 예외형)`, `UT_NO_THROW(식)`. 컴파일할 때 검사하는 것은 `UT_STATIC(이름, 조건)`. 완성된 예는 `<skill>/examples/`에 있다.
 
 ### 5. 빌드와 실행
-- 경고를 켠다(`-Wall -Wextra` 또는 `/W4`). PC용 테스트에는 확인된 오류 검사도 켠다. CMake 구성은 자동으로 켜고, 직접 컴파일할 때는 `asan`이면 AddressSanitizer를, `trap`이면 `-fsanitize=undefined -fsanitize-trap=undefined -fstack-protector-strong`을 쓴다. `asan`이 없고 버퍼나 `malloc`을 다루면 `ut_guard.h`를 쓴다.
+- 경고를 켠다(`-Wall -Wextra` 또는 `/W4`). PC용 테스트에는 확인된 오류 검사도 켠다. CMake 구성은 자동으로 켜고, 직접 컴파일할 때는 `asan`이면 AddressSanitizer를, `trap`이면 `-fsanitize=undefined -fsanitize-trap=undefined -fstack-protector-strong`을 쓴다. `asan`이 없고 버퍼나 `malloc`을 다루면 `ut_guard.h`를 쓴다. **MinGW로 C++을 직접 컴파일할 때는 `-static`을 넣는다.** 빠뜨리면 다른 MinGW의 DLL을 읽어 정상 코드가 비정상 종료한다. 스레드가 `volatile bool`을 기다리는 코드에는 `-fno-sanitize=bool`을 더한다. 그 밖의 옵션은 pc-porting.md의 "검사가 엉뚱한 곳에서 멈출 때"에 있다.
 - **최적화를 켜고도 실행한다**(프리셋 `pc-O2`, 직접 실행은 `-O2`, MSVC는 `/O2`). 초기화 누락과 우연히 통과한 테스트가 여기서 드러난다. 두 결과가 다르면 둘 다 보고한다.
 - CTest로 실행하는 구성에서 비정상 종료가 있으면 `EACH`를 붙여 테스트를 나눈다.
 - 테스트와 QEMU는 멈출 수 있으므로 **항상 제한 시간을 둔다.**
@@ -93,7 +94,7 @@ int main(int argc, char **argv) { ut_init(argc, argv); UT_RUN(clamps_at_max); re
 - 종료 코드: 1~90 실패한 테스트 수, 91 실제로 통과한 테스트 없음, 99 CPU 예외, 124 제한 시간 초과(`timeout` 사용 시).
 
 ### 6. 완료 조건: `verify` (빠뜨리지 않는다)
-**아래 명령을 실행하기 전에는 "테스트를 마쳤다"고 보고하지 않는다.** 두 최적화로 원래 코드를 빌드·실행하고, 점검표를 검사하고, 결과를 `UT-REPORT.md`에 저장한다. CMake 구성을 만들었어도 실행한다.
+**아래 명령을 실행하기 전에는 "테스트를 마쳤다"고 보고하지 않는다.** 두 최적화로 원래 코드를 빌드·실행하고, 점검표를 검사하고, 결과를 `UT-REPORT-<x>.md`에 저장한다(`test_<x>.c`의 `<x>`). 테스트 파일마다 한 번씩 실행하며, 이름이 달라 동시에 실행해도 된다. CMake 구성을 만들었어도 실행한다.
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File <skill>/scripts/verify.ps1 -Root <프로젝트> -Dir tests/unit -Test test_x.c -Target src/x.c -Build "gcc {opt} -g -Wall -Wextra -fsanitize=undefined -fsanitize-trap=undefined -Iut -I../../src test_x.c ../../src/x.c ut/ut_guard.c -o {exe}"
@@ -103,13 +104,16 @@ sh <skill>/scripts/verify.sh -r <프로젝트> -d tests/unit -f test_x.c -t src/
 - `{opt}`와 `{exe}`는 그대로 적는다. MSVC는 `-Setup "<vcvars64.bat 경로>" -Opts "/Od,/O2"`를 더하고 `/Fe:{exe}`로 끝낸다. 컴파일러를 바꿔 다시 실행하면 보고서를 덮어쓰므로, 대표로 남길 것을 마지막에 실행한다.
 - **테스트 실행 파일을 직접 실행하거나 실행용 스크립트를 새로 만들지 않는다.** `verify`가 테스트를 하나씩 실행하므로, 비정상 종료가 있어도 나머지 결과가 나오고 오류 창이 뜨지 않는다.
 - **본 작업은 원래 코드의 결함을 찾는 것이다.** 결함 주입(`MUTATE_SUMMARY`)은 테스트가 믿을 만한지 보는 보조 확인이며, 제품 소스의 **복사본**만 바꾼다. 테스트를 새로 만들거나 바꿨을 때 한 번 한다. 테스트는 그대로 두고 제품 코드를 고치며 반복할 때는 `-NoFaults`(`verify.sh`는 `-x`)로 생략한다.
-- `CHECK_SUMMARY`가 `problems=0`이 될 때까지 고친다. `SURVIVED`마다 테스트를 보강하거나, 결과가 같아지는 변경인 이유를 점검표의 `survivor`에 적는다. 형식은 checklist.md에 있다.
-- 제품 결함을 찾을 때마다 **바로** `tests/unit/findings.md`에 한 줄씩 적는다(위치, 입력, 실제값, 기대값, 영향). `verify`가 보고서에 넣는다. 작업이 중간에 끊겨도 결과가 남는다.
+- `CHECK_SUMMARY`가 `problems=0`이 될 때까지 고친다. `SURVIVED`마다 테스트를 보강하거나, 결과가 같아지는 변경인 이유를 점검표의 `survivor`에 적는다. 이유를 적은 것은 `explained`로 세고 실패로 보지 않는다. 형식은 checklist.md에 있다.
+- 제품 결함을 찾을 때마다 **바로** `tests/unit/findings-<x>.md`에 한 줄씩 적는다(위치, 입력, 실제값, 기대값, 영향). `verify`가 보고서에 넣는다. 작업이 중간에 끊겨도 결과가 남는다.
+
+- `hint:` 줄이 나오면 **제품 결함으로 보고하기 전에** 보고서의 안내대로 옵션을 바꿔 다시 확인한다. 대표적인 비정상 종료와 멈춤은 빌드 옵션 때문일 수 있다.
+- 결함 주입은 빌드를 16번 되풀이하므로 C++에서는 몇 분이 걸린다. 백그라운드로 실행하거나 `-Lines`로 시험한 함수만 지정한다.
 
 통과한 테스트의 수는 품질의 근거가 아니다. 스크립트가 막혀 있으면 같은 내용을 직접 확인하고, 실행할 수 없으면 environment.md의 "실행할 수 없을 때"를 따른다.
 
 ### 7. 보고
-자세한 내용은 `UT-REPORT.md`에 있으므로 옮겨 적지 않는다. 그 경로와 아래를 짧게 알린다.
+자세한 내용은 `UT-REPORT-<x>.md`에 있으므로 옮겨 적지 않는다. 그 경로와 아래를 짧게 알린다.
 - 대상, 사용한 컴파일러와 옵션, 실행 수단. **그 수단을 고른 이유**와 쓰지 못한 수단
 - 통과 / 실패 / 빌드만 확인 / 미실행 건수. 어디서 실행했는지 함께 적는다(예: `통과(PC, ASan)`). 실패는 입력, 실제값, 기대값, 원인이 제품 코드인지 테스트인지
 - `CHECK_SUMMARY`와 `MUTATE_SUMMARY` 줄 그대로. 결함 주입을 생략했으면 그 이유. 살아남은 결함과 점검표의 `found`(의심)

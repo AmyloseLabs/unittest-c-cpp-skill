@@ -14,16 +14,17 @@ length (len|length|size|count|cnt|num|sz)[a-z0-9_]* *[-+<>=)]|memcpy|memmove
 distinct \[ *0 *\].*|\.(x|y|z|lat|lon)[^a-z0-9_]|_(x|y|z)[^a-z0-9_]
 real-size - +1u? *[);]|[a-z_]-1u? *[);]|% *[a-z(]|\{ *-?[0-9][^}]*,|#define +[a-z0-9_]+ +\(?[0-9]
 width uint(16|32|64)_t|unsigned|0x[0-9a-f]+
-ring head|tail|rear|front|(read|write|rd|wr)_?(idx|index|pos|ptr)
+ring (^|[^a-z])[a-z]?(head|tail|rear|front)(_?(idx|index|pos|ptr|offset))?([^a-z(]|$)|(read|write|rd|wr)_?(idx|index|pos|ptr)|ring_?buf|fifo
 divide [a-z0-9_)] *[/%]=? *[a-z(]
 float (^|[^a-z0-9_])(float|double)|float(32|64)_t|(sin|cos|tan|sqrt|atan2?|acos|asin|pow|floor)f? *\(
 shift [a-z0-9_)] *(<<|>>)=? *[(0-9a-z]
 endian (<<|>>) *(8|16|24)([^0-9]|$)|hton|ntoh|packed|endian|\( *u?int(16|32|64)_t *\* *\)
-time tick|week|leap|year|month|epoch|julian|elapsed|timeout|_ms([^a-z]|$)
+time (^|[^a-z])tick|tick(s|count|[^a-z]|$)|week|leap|year|month|epoch|julian|elapsed|_ms([^a-z]|$)
 state switch *\(|enum
-crc crc|checksum|chksum|parity
+crc (^|[^>.a-z0-9_])crc([^a-z]|$)|[a-z]_?crc|crc_?[a-z0-9]|checksum|chksum|parity[a-z0-9_]* *\(
 text strlen|str[n]?cpy|str[n]?cat|sprintf|strto|ato[ifl] *\(|sto[ifdlu]+ *\(|std::string|sscanf
-partial-io (^|[^a-z0-9])(read|write|recv|send|ioctl)[a-z_]* *\(|_(read|write|recv|send)[a-z_]* *\(
+partial-io (^|[^a-z0-9_])(f_?)?(read|write|recv|recvfrom|send|sendto|ioctl|readsome) *\(|(bytes?|cnt|count|ret|res|len|size|num) *= *[^;=]*(read|write|recv|send)[a-z0-9_]* *\(|(read|write|recv|send)[a-z0-9_]* *\([^)]*(len|size|count|cnt|buf)
 loop while *\(|for *\( *;|do *\{
+lock mutex|lock_guard|semaphore|critical_?section|entercritical|std::thread|pthread_|std::async|(^|[^a-z])(isr|irq)([^a-z]|$)|(^|[^a-z0-9_])volatile +(bool|int)([^a-z0-9_]|$)
 class class +[a-z]|operator *=|(^|[^a-z0-9_])(new|delete)([^a-z0-9_]|$)
 asm (^|[^a-z0-9_])_*asm_*([^a-z0-9_]|$)|\.global|\.globl

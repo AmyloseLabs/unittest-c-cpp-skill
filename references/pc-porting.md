@@ -33,13 +33,49 @@ C++ 클래스는 제품 헤더를 그대로 두고 구현(`.cpp`)만 가짜로 �
 
 링커가 설명 없이 실패하면(종료 코드 1이나 5) 보안 차단으로 단정하지 않는다. 가짜 클래스에서 정의가 빠진 가상 함수가 흔한 원인이며 `nm`으로 찾는다.
 
-C++의 private 함수는 되도록 public 함수를 거쳐 시험한다. 직접 불러야 하면 제품 헤더를 고치지 말고 명시적 템플릿 인스턴스화를 쓴다.
+C++의 private 함수는 되도록 public 함수를 거쳐 시험한다. 직접 불러야 하면 제품 헤더를 고치지 않는다. GCC와 Clang은 컴파일 옵션 `-fno-access-control`이면 된다. MSVC에서는 명시적 템플릿 인스턴스화를 쓴다.
 ```cpp
 template <class M, M p> struct Open { friend M steal() { return p; } };
 using Crc = uint16_t (Dut::*)(uint8_t *, uint16_t);
 Crc steal();
 template struct Open<Crc, &Dut::calcCrc_>;        // (dut.*steal())(data, n)
 ```
+
+## 컴파일되지 않는 코드
+
+| 증상 | 방법 |
+|---|---|
+| C와 C++ 소스가 섞여 있다 | `gcc {opt} … -x c ../../src/a.c -x c++ test_x.cpp -x none -lstdc++ -static -o {exe}`. `g++`는 `.c`도 C++로 컴파일하므로 쓰지 않는다. `-std=c++17`과 `-include`가 C 파일에도 걸리면 C 파일을 먼저 따로 컴파일한다. |
+| 헤더에 `extern` 없는 `inline` 함수만 있어 링크가 안 된다(C) | `-fgnu89-inline` |
+| `size_t &`에 `uint32_t`를 넘기는 32비트 전용 C++ 코드 | 32비트 빌드(`-m32`, `pc-msvc32`)를 쓴다. 없으면 테스트 폴더에 자료형만 맞춘 가짜 헤더를 둔다. |
+| 제품이 **개편 중이라 원래 컴파일러로도 실패한다** | 먼저 원래 컴파일러로 확인해 오류를 결함 한 건으로 적는다. 옛 구조를 흉내 낸 가짜 헤더로 로직만 시험하고, 보고에 가정을 적는다. 이미 나간 제품의 결함과 개편 중인 코드의 결함을 나눠 보고한다. |
+| MinGW에서 `tmpfile()`이 실패한다 | 테스트 폴더에 파일을 직접 열고 끝나면 지운다. |
+
+## 검사가 엉뚱한 곳에서 멈출 때
+
+`-fsanitize=undefined`는 그대로 두고, **원인을 확인한 검사 하나만** 끈다. 끈 검사와 이유를 보고에 적는다.
+
+| 증상 | 원인 | 옵션 |
+|---|---|---|
+| `-O2`에서만 제한 시간 초과. 코드에 `while (!flag);` | GCC가 `volatile bool` 검사를 넣으면서 반복을 끝나지 않게 만든다(GCC 16에서 확인) | `-fno-sanitize=bool` |
+| `#pragma pack` 구조체나 그 멤버의 참조에서 멈춤 | 정렬 검사. x86과 ARM Cortex-A는 대개 문제없지만, **정렬되지 않은 접근을 못 하는 대상이면 제품 결함이다** | `-fno-sanitize=alignment` |
+| 레지스터 값을 만드는 `1 << 31`, `uint16_t << 16`에서 멈춤 | 부호 있는 정수의 시프트. GCC, Clang, MSVC에서는 의도대로 동작한다 | `-fno-sanitize=shift-base`. 폭을 넘는 시프트 검사는 남는다 |
+
+어느 줄인지 모르면 위 옵션을 하나씩 넣어 보거나 `gdb -batch -ex run -ex bt <실행 파일>`을 쓴다.
+
+드물게 멈추는 스레드 코드는 한 번 실행해서는 드러나지 않는다. 테스트 안에서 생성과 종료를 수천 번 반복한다.
+
+## 초기화 누락
+
+우연히 0인 메모리에서는 드러나지 않는다. 값을 채운 메모리에서 실행한다.
+
+```cpp
+alignas(Dut) static unsigned char mem[sizeof(Dut)];
+memset(mem, 0xA5, sizeof mem);
+Dut *d = new (mem) Dut();          // 초기화하지 않은 멤버는 0xA5로 남는다
+```
+- **반드시 `-fno-lifetime-dse`를 넣는다.** 없으면 GCC가 `-O2`에서 `memset`을 지워 결함이 있어도 통과한다.
+- 지역 변수는 `-ftrivial-auto-var-init=pattern`(GCC 12, Clang 16 이상)으로 채운다. `bool`은 0으로 채워져 드러나지 않으므로 `-O2 -Wall -Wextra`의 `maybe-uninitialized` 경고와 코드로 확인한다.
 
 ## 32비트 주소
 

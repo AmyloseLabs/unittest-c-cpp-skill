@@ -33,15 +33,22 @@ function quoted(b, who, wantcomment,   p, file, no, q, path, l, k, near, code, a
         bad(who ": code of the target is not a basis; quote a comment, header or caller, or name the test current_")
 }
 # which conditional items does the source of the target ask for?
-function scan(file,   l, k, i, inside, path) {
+function scan(file,   l, k, i, inside, path, rest, p) {
     path = root "/" file; k = 0; inside = 0
     while ((getline l < path) > 0) {
         k++; sub(/\r$/, "", l)
         gsub(/"([^"\\]|\\.)*"/, "\"\"", l)
         if (inside) { if (l ~ /\*\//) { sub(/^.*\*\//, "", l); inside = 0 } else continue }
-        gsub(/\/\*([^*]|\*+[^*\/])*\*+\//, " ", l); sub(/\/\/.*$/, "", l)
-        if (l ~ /\/\*/) { sub(/\/\*.*$/, "", l); inside = 1 }
+        while (match(l, /\/[*\/]/)) {       # whichever comment starts first
+            if (substr(l, RSTART, 2) == "//") { l = substr(l, 1, RSTART - 1); break }
+            rest = substr(l, RSTART + 2); l = substr(l, 1, RSTART - 1); p = index(rest, "*/")
+            if (!p) { inside = 1; break }
+            l = l " " substr(rest, p + 2)
+        }
         l = tolower(l)
+        # stream output and nested templates are not shifts
+        if (l ~ /(^|[^a-z])(cout|cerr|clog|endl|o?ss|ofs)([^a-z]|$)|""/) gsub(/<<|>>/, " ", l)
+        gsub(/<[a-z0-9_:, *]*<[a-z0-9_:, *]*>>/, " ", l)
         for (i = 1; i <= nitems; i++) if (rule[i] != "always" && !(items[i] in need) && l ~ rule[i]) need[items[i]] = file ":" k
     }
     close(path)

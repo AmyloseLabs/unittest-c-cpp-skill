@@ -36,9 +36,16 @@ function Find-Signs([string]$file) {
     foreach ($l in Read-Lines $path) {
         $k++; $l = $l -replace '"([^"\\]|\\.)*"', '""'
         if ($inside) { if ($l -match '\*/') { $l = $l -replace '^.*\*/', ''; $inside = $false } else { continue } }
-        $l = $l -replace '/\*([^*]|\*+[^*/])*\*+/', ' ' -replace '//.*$', ''
-        if ($l -match '/\*') { $l = $l -replace '/\*.*$', ''; $inside = $true }
+        while ($l -match '/[*/]') {          # whichever comment starts first
+            $p = $l.IndexOf($Matches[0]); $rest = $l.Substring($p + 2); $l = $l.Substring(0, $p)
+            if ($Matches[0] -eq '//') { break }
+            $p = $rest.IndexOf('*/'); if ($p -lt 0) { $inside = $true; break }
+            $l = $l + ' ' + $rest.Substring($p + 2)
+        }
         $l = $l.ToLowerInvariant()
+        # stream output and nested templates are not shifts
+        if ($l -match '(^|[^a-z])(cout|cerr|clog|endl|o?ss|ofs)([^a-z]|$)|""') { $l = $l -replace '<<|>>', ' ' }
+        $l = $l -replace '<[a-z0-9_:, *]*<[a-z0-9_:, *]*>>', ' '
         foreach ($i in $items) { if ($i.Rule -ne 'always' -and -not $need.ContainsKey($i.Id) -and $l -cmatch $i.Rule) { $need[$i.Id] = "${file}:$k" } }
     }
 }

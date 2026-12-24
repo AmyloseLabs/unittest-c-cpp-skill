@@ -1,11 +1,11 @@
 # Builds and runs one test file with two optimization levels, checks the checklist, tries small
-# faults and writes everything to UT-REPORT.md. The one command to finish a unit test.  SPDX: MIT-0
+# faults and writes everything to UT-REPORT-<x>.md (<x> from test_<x>.c). The one command to finish a unit test.  SPDX: MIT-0
 #   powershell -NoProfile -ExecutionPolicy Bypass -File verify.ps1 -Root project -Dir tests/unit
 #     -Test test_x.c -Target src/x.c -Build "gcc {opt} -g -Wall -Wextra -Iut -I../../src test_x.c ../../src/x.c -o {exe}"
 #     [-Setup "C:\...\vcvars64.bat"] [-Opts "-O0,-O2"] [-Lines 10-80] [-Max 16] [-Timeout 30] [-NoFaults]
 # -Build runs in -Dir. {opt}: optimization, {exe}: program name. -Setup runs before building and running.
-# findings.md next to the test file, written by the author, is copied into the report.
-# Exit code: 0 all passed, checklist complete, every fault noticed; 1 otherwise; 2 usage or build error.
+# findings-<x>.md (or findings.md) next to the test file, written by the author, is copied into the report.
+# Exit code: 0 all passed, checklist complete, every fault noticed or explained; 1 otherwise; 2 usage error.
 # Same report as verify.sh; keep both alike.
 param([string]$Root = '.', [string]$Dir = 'tests/unit', [string]$Test, [string]$Target, [string]$Build, [string]$Setup = '',
     [string]$Opts = '-O0,-O2', [string[]]$Lines = @(), [int]$Max = 16, [int]$Timeout = 30, [switch]$NoFaults)
@@ -21,7 +21,10 @@ $utf8 = New-Object Text.UTF8Encoding $false
 $Label = @{}; foreach ($l in [IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'report-labels.txt'), $utf8)) { $i = $l.IndexOf('='); if ($i -gt 0) { $Label[$l.Substring(0, $i)] = $l.Substring($i + 1) } }
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ut-verify-' + [guid]::NewGuid().ToString('N')); [void](New-Item -ItemType Directory $tmp)
 if ($Setup -and (Test-Path -LiteralPath $Setup.Trim('"'))) { $Setup = "call `"$($Setup.Trim('"'))`"" }     # a path alone is enough
-$exe = 'ut_verify.exe'; $prefix = if ($Setup) { "$Setup >nul 2>nul`r`n" } else { '' }
+$exe = "ut_verify_$PID.exe"
+$short = [IO.Path]::GetFileNameWithoutExtension($Test) -creplace '^test_', ''; $report = Join-Path $work "UT-REPORT-$short.md"
+$ff = Join-Path $work "findings-$short.md"; if (-not (Test-Path -LiteralPath $ff)) { $ff = Join-Path $work 'findings.md' }
+$prefix = if ($Setup) { "$Setup >nul 2>nul`r`n" } else { '' }
 function Invoke-Line([string]$line, [int]$sec) {
     [IO.File]::WriteAllText("$tmp\c.bat", "@echo off`r`ncd /d `"$work`"`r`n$prefix$line`r`n", [Text.Encoding]::Default)
     $si = New-Object Diagnostics.ProcessStartInfo "$env:SystemRoot\System32\cmd.exe", "/d /c `"`"$tmp\c.bat`" >`"$tmp\c.out`" 2>&1 <nul`""
@@ -32,7 +35,7 @@ function Invoke-Line([string]$line, [int]$sec) {
     $r = New-Object IO.StreamReader $s, $utf8; try { $t = $r.ReadToEnd() } finally { $r.Dispose() }
     @{ Code = $code; Lines = @($t -split "`r?`n") }
 }
-function Get-Reason([int]$c) { switch ($c) { -1073741819 { $Label.c5; break } 139 { $Label.c5; break } -1073741795 { $Label.c1d; break } 132 { $Label.c1d; break } -1073740791 { $Label.c409; break } 134 { $Label.c409; break } -1073741515 { $Label.c135; break } 124 { $Label.timeout; break } default { "$($Label.other) ($c)" } } }
+function Get-Reason([int]$c) { switch ($c) { -1073741819 { $Label.c5; break } 139 { $Label.c5; break } -1073741795 { $Label.c1d; break } 132 { $Label.c1d; break } -1073740791 { $Label.c409; break } 134 { $Label.c409; break } -1073741515 { $Label.c135; break } -1073741511 { $Label.c135; break } -1073741701 { $Label.c135; break } 124 { $Label.timeout; break } default { "$($Label.other) ($c)" } } }
 $names = @([regex]::Matches([IO.File]::ReadAllText((Join-Path $work $Test)), 'UT_RUN\([ \t]*([A-Za-z0-9_]+)[ \t]*\)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
 $basis = @{}; $b = ''; foreach ($l in [IO.File]::ReadAllLines((Join-Path $work $Test), $utf8)) { if ($l -cmatch 'basis:[ \t]*(.*)$') { $b = ($Matches[1] -replace '[ \t]*\*/.*$', '').Trim() }; if ($l -notmatch '^[ \t]*#' -and $l -cmatch 'UT_TEST\([ \t]*([A-Za-z0-9_]+)') { $basis[$Matches[1]] = $b; $b = '' } }
 $optList = @($Opts -split ','); $res = @{}; $warn = @(); $bad = $false; $sum = @()
@@ -41,7 +44,7 @@ try {
     foreach ($o in $optList) {
         Remove-Item -LiteralPath "$work\$exe" -ErrorAction SilentlyContinue
         $r = Invoke-Line ($Build.Replace('{opt}', $o).Replace('{exe}', $exe)) 600
-        if ($r.Code -ne 0 -or -not (Test-Path -LiteralPath "$work\$exe")) { "build $o FAILED"; $r.Lines | Select-Object -First 40; $bad = $true; $sum += "| ``$o`` | $($Label.buildfail) | | | |"; continue }
+        if ($r.Code -ne 0 -or -not (Test-Path -LiteralPath "$work\$exe")) { "build $o FAILED"; $r.Lines | Where-Object { $_ -cmatch 'error( [A-Z]+[0-9]+)?:|undefined reference|fatal' } | Select-Object -First 15; '...'; $r.Lines | Select-Object -First 25; $bad = $true; $sum += "| ``$o`` | $($Label.buildfail) | | | |"; continue }
         $warn += @($r.Lines | Where-Object { $_ -match "$leaf[:(].*warning" } | ForEach-Object { $_ -replace "^.*?($leaf)", '$1' })
         $n = @{ ok = 0; FAIL = 0; STOP = 0; SKIP = 0 }
         # one program for each test: what stops one cannot hide the others
@@ -49,7 +52,7 @@ try {
             $r = Invoke-Line ".\$exe $t" $Timeout; $x = $r.Lines
             $s = if (-not ($x -match '^UT_SUMMARY')) { 'STOP' } elseif ($x -match '^FAIL ') { 'FAIL' } elseif ($x -match '^SKIP ') { 'SKIP' } elseif ($r.Code -eq 0) { 'ok' } else { 'STOP' }
             $detail = @($x | Where-Object { $_ -cmatch '^  (FAILED|SKIPPED)' } | Select-Object -First 4 | ForEach-Object { $_.Trim() -replace '^FAILED .*?([^\\/]+:\d+: )', '$1' })
-            if ($s -eq 'STOP') { $detail += Get-Reason $r.Code }
+            if ($s -eq 'STOP') { $detail += @($x | Where-Object { $_ -cmatch 'terminate called|what\(\):|stack smashing|[Aa]ssertion' } | Select-Object -First 2 | ForEach-Object { $_.TrimStart() }); $detail += Get-Reason $r.Code }
             $n[$s]++; $res["$o $t"] = @{ S = $s; D = $detail }
         }
         $sum += "| ``$o`` | $($n.ok) | $($n.FAIL) | $($n.STOP) | $($n.SKIP) |"
@@ -65,10 +68,28 @@ try {
         $a = @{ Root = $rootFull; Target = $Target; CommandFile = "$tmp\cmd.txt"; Max = $Max; Timeout = $Timeout }; if ($Lines) { $a.Lines = $Lines }
         $argv = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'mutate.ps1')); foreach ($k in $a.Keys) { $argv += "-$k"; $argv += "$($a[$k] -join ',')" }
         $fault = @(& powershell @argv); $fault | Where-Object { $_ -match '^(SURVIVED|MUTATE_SUMMARY)' }
-        if (-not ($fault -match 'survived=0 ')) { $bad = $true }
+        if (-not ($fault -match '^MUTATE_SUMMARY')) { $bad = $true }
     }
-    $out = @("# $($Label.title): $Target", '', $Label.purpose, '', "- $($Label.target): ``$Target``", "- $($Label.tests): ``$Dir/$Test``", "- $($Label.build): ``$Build``", '', "## $($Label.summary)", '', "| | $($Label.passed) | $($Label.failed) | $($Label.stopped) | $($Label.skipped) |", '|---|---|---|---|---|') + $sum + @('', '```') + @($check[-1]) + @($fault | Where-Object { $_ -match '^MUTATE_SUMMARY' }) + @('```', '', "## $($Label.findings)", '')
-    $ff = Join-Path $work 'findings.md'; if (Test-Path -LiteralPath $ff) { $out += [IO.File]::ReadAllText($ff, $utf8).TrimEnd() } else { $out += $Label.nofindings }
+    # a survivor with a reason in the checklist is settled
+    $sv = @($fault | Where-Object { $_ -match '^SURVIVED' }); $svText = @(); $open = 0
+    if ($sv) {
+        $why = @{}; foreach ($l in [IO.File]::ReadAllLines((Join-Path $work $Test), $utf8)) { if ($l -cmatch '^[ \t]*\*?[ \t]*survivor[ \t]*:[ \t]*(\S+)[ \t]+(.*)$' -and -not $why.ContainsKey($Matches[1])) { $why[$Matches[1]] = $Matches[2] -replace '[ \t]*\*/.*$', '' } }
+        foreach ($l in $sv) { $c = $l -split "`t"; $svText += "- ``$($c[1])`` ``$($c[3])``"; if ($why.ContainsKey($c[1])) { $svText += "  - $($why[$c[1]])" } else { $svText += "  - $($Label.noreason)"; $open++ } }
+        "survivors: explained=$($sv.Count - $open) open=$open"; if ($open) { $bad = $true }
+    }
+    # results that often come from the build and not from the product
+    $hint = @(); $stops = @($res.Values | Where-Object { $_.S -eq 'STOP' } | ForEach-Object { $_.D })
+    function Test-Checked([string]$k) { $Build -cmatch "-fsanitize=[a-z,]*(undefined|$k)" -and $Build -cnotmatch "-fno-sanitize=[a-z,]*$k" }
+    if ($stops) {
+        if ($Build -cmatch '(g|c)\+\+' -and $Build -cnotmatch '-static') { $hint += 'hintstatic' }
+        if ($stops -ccontains $Label.timeout -and (Test-Checked 'bool')) { $hint += 'hintbool' }
+        if ($stops -ccontains $Label.c1d -and ((Test-Checked 'alignment') -or (Test-Checked 'shift'))) { $hint += 'hinttrap' }
+        if ($hint) { "hint: a stop may come from the build options, not from the product; the report says what to try first" }
+    }
+    $out = @("# $($Label.title): $Target", '', $Label.purpose, '', "- $($Label.target): ``$Target``", "- $($Label.tests): ``$Dir/$Test``", "- $($Label.build): ``$Build``", '', "## $($Label.summary)", '', "| | $($Label.passed) | $($Label.failed) | $($Label.stopped) | $($Label.skipped) |", '|---|---|---|---|---|') + $sum + @('', '```') + @($check[-1]) + @($fault | Where-Object { $_ -match '^MUTATE_SUMMARY' }) + @('```', '')
+    if ($hint) { $out += "## $($Label.hints)", ''; $out += $hint | ForEach-Object { "- $($Label[$_])" }; $out += '' }
+    $out += "## $($Label.findings)", ''
+    if (Test-Path -LiteralPath $ff) { $out += [IO.File]::ReadAllText($ff, $utf8).TrimEnd() } else { $out += $Label.nofindings }
     # failures by the kind of basis: given, guessed, or comment against guess
     $differ = @(); $part = @{ failures = @(); guesshigh = @(); guesslow = @(); conflicts = @() }
     foreach ($t in $names) {
@@ -86,17 +107,15 @@ try {
         }
     }
     foreach ($k in 'failures', 'guesshigh', 'guesslow', 'conflicts') {
-        if ($part[$k] -or $k -eq 'failures') { $out += '', "## $($Label[$k])", ''; if ($part[$k]) { $out += $part[$k] } else { $out += $Label.nofailures } }
+        if ($part[$k] -or $k -eq 'failures') { $out += '', "## $($Label[$k])", ''; if ($part[$k]) { $out += $part[$k] } elseif ($res.Count) { $out += $Label.nofailures } else { $out += $Label.nottested } }
     }
     if ($differ) { $out += '', "## $($Label.differ)", ''; $out += $differ | ForEach-Object { "- $_" } }
     if ($warn) { $out += '', "## $($Label.warnings)", ''; $out += $warn | Select-Object -Unique | ForEach-Object { "- ``$_``" } }
     $found = @([IO.File]::ReadAllLines((Join-Path $work $Test), $utf8) | Where-Object { $_ -cmatch '^[ \t]*\*?[ \t]*[a-z-]+[ \t]*:[ \t]*found[ \t]' } | ForEach-Object { ($_ -replace '^[ \t*]+', '') -replace ':[ \t]*found[ \t]+', ': ' })
     if ($found) { $out += '', "## $($Label.suspects)", ''; $out += $found | ForEach-Object { "- $_" } }
     $cur = @($names | Where-Object { $_ -cmatch '^current_' }); if ($cur) { $out += '', "## $($Label.current)", ''; $out += $cur | ForEach-Object { "- $_" } }
-    $sv = @($fault | Where-Object { $_ -match '^SURVIVED' }); if ($sv) { $out += '', "## $($Label.survivors)", ''; 
-        $why = @{}; foreach ($l in [IO.File]::ReadAllLines((Join-Path $work $Test), $utf8)) { if ($l -cmatch '^[ \t]*\*?[ \t]*survivor[ \t]*:[ \t]*(\S+)[ \t]+(.*)$' -and -not $why.ContainsKey($Matches[1])) { $why[$Matches[1]] = $Matches[2] -replace '[ \t]*\*/.*$', '' } }
-        foreach ($l in $sv) { $c = $l -split "`t"; $out += "- ``$($c[1])`` ``$($c[3])``"; $out += "  - $(if ($why.ContainsKey($c[1])) { $why[$c[1]] } else { $Label.noreason })" } }
-    $report = Join-Path $work 'UT-REPORT.md'; [IO.File]::WriteAllText($report, ($out -join "`n") + "`n", $utf8)
+    if ($svText) { $out += '', "## $($Label.survivors)", ''; $out += $svText }
+    [IO.File]::WriteAllText($report, ($out -join "`n") + "`n", $utf8)
     "report: $report"
 }
 finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath "$work\$exe" -ErrorAction SilentlyContinue }

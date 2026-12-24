@@ -11,7 +11,7 @@ skipped=건너뜀
 buildfail=빌드 실패
 warnings=시험 대상의 컴파일 경고
 findings=작성자가 기록한 문제
-nofindings=findings.md가 없다. 아래 실패 목록을 보고 적는다.
+nofindings=findings 파일이 없다. 아래 실패 목록을 보고 적는다.
 failures=결함: 근거와 다른 항목
 guesshigh=결함 의심 (확신 높음): 추측한 의도와 다른 항목
 guesslow=결함 의심 (확신 낮음): 추측한 의도와 다른 항목
@@ -21,11 +21,16 @@ same=코드는 추측한 의도대로 동작한다. 주석이 틀렸을 가능�
 notsame=코드도 추측한 의도와 다르다.
 basis=근거
 nofailures=없음
+nottested=시험하지 못함. 빌드가 실패해 실행한 테스트가 없다.
+hints=제품 결함으로 단정하기 전에 확인할 것
+hintstatic=`-static` 없이 만든 C++ 프로그램이다. PATH에 다른 MinGW가 있으면 맞지 않는 DLL을 읽어 정상 코드도 비정상 종료한다. `-static`을 넣어 다시 확인한다.
+hintbool=GCC는 `-O2`와 `-fsanitize=undefined`를 함께 쓰면 `while (!flag);`처럼 `volatile bool`을 기다리는 반복을 끝나지 않게 만들 수 있다. `-fno-sanitize=bool`을 넣어 다시 확인한다.
+hinttrap=packed 구조체의 정렬이나 레지스터 값을 만드는 `1 << 31`에서 멈췄을 수 있다. `-fno-sanitize=alignment`, `-fno-sanitize=shift-base`를 하나씩 넣어 어느 검사인지 찾는다. 원인을 적고, 다른 검사는 켜 둔다.
 differ=최적화에 따라 결과가 다른 테스트
 c5=허용된 메모리 범위를 벗어난 접근에서 멈춤
 c1d=정의되지 않은 동작(오버플로, NULL, 잘못된 시프트 등)에서 멈춤
-c409=스택 손상 또는 abort로 멈춤
-c135=필요한 DLL이 없어 시작하지 못함
+c409=스택 손상, abort, 처리되지 않은 예외로 멈춤
+c135=필요한 DLL이 없거나 버전이 달라 시작하지 못함. 제품 결함이 아니다
 timeout=제한 시간을 넘김
 other=비정상 종료
 quality=테스트 품질

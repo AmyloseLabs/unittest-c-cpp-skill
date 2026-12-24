@@ -21,9 +21,11 @@
 | `UT_TRAP mcause=0x2` | 지원하지 않는 명령이다. `mepc`를 `addr2line -e ut.elf <주소>`로 찾는다. |
 | `UT_TRAP mcause=0x5`, `0x7` | 잘못된 주소를 읽거나 썼다. 하드웨어 레지스터 접근이 가짜로 바뀌었는지 본다. |
 | QEMU가 `could not load kernel` | Windows의 QEMU는 한글 등이 든 경로를 열지 못한다. 실행 파일이 있는 폴더로 옮겨 파일 이름만 넘긴다. CMake 구성은 이미 그렇게 한다. |
+| `-O2`에서만 멈추거나 정상으로 보이는 C++ 코드가 비정상 종료 | 빌드 옵션 때문일 수 있다. 보고서의 "제품 결함으로 단정하기 전에 확인할 것"과 pc-porting.md의 "검사가 엉뚱한 곳에서 멈출 때"를 따른다. |
+| Git Bash의 종료 코드 127 | 스택 손상, abort, 예외, DLL 문제가 모두 127로 나온다. `RUN` 줄이 있으면 앞의 셋, 없으면 DLL이다. `verify`는 구분해서 적는다. |
 | `UT_SUMMARY`가 없음 | 중간에 비정상 종료했다. 마지막 `RUN` 줄의 테스트가 원인이다. |
 | Windows 오류 창이 뜬다("메모리를 참조했습니다", "DLL이 없어...") | 누를 때까지 테스트가 멈춘다. `ut.h`를 쓰는 테스트와 이 스킬의 스크립트는 창을 끈다. 실행 파일을 직접 실행했거나 `ut.h`를 쓰지 않는 프로그램이면 `verify`나 `run_tests`로 실행한다. Windows 전체 설정은 바꾸지 않는다. |
-| AI 서비스가 요청을 거절하거나 작업이 중단됨 | 우회하려고 내용을 숨기거나 바꿔 말하지 않는다. `findings.md`와 `UT-REPORT.md`에 남은 결과로 이어서 진행하거나, 다른 모델에 맡기거나, 서비스 제공자에게 접근 권한을 요청한다. |
+| AI 서비스가 요청을 거절하거나 작업이 중단됨 | 우회하려고 내용을 숨기거나 바꿔 말하지 않는다. `findings-<x>.md`와 `UT-REPORT-<x>.md`에 남은 결과로 이어서 진행하거나, 다른 모델에 맡기거나, 서비스 제공자에게 접근 권한을 요청한다. |
 | 처리되지 않은 예외 | `exception left the test`로 나온다. 그 테스트만 실패하고 나머지는 계속된다. |
 | 최적화 옵션에 따라 결과가 다름 | 정의되지 않은 동작이나 `volatile` 누락일 가능성이 크다. `-O0`, `-O2` 결과를 모두 보고한다. |
 | PowerShell에 `timeout` 명령이 다름 | `$p = Start-Process <실행 파일> -ArgumentList '<인자>' -NoNewWindow -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(20000)) { $p.Kill() }; $p.ExitCode`를 쓴다. |

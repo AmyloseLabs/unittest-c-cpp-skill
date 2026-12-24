@@ -60,7 +60,7 @@ UT_SUMMARY tests=3 passed=2 failed=1 skipped=0
 
 `actual`은 실제로 나온 값, `expected`는 나와야 하는 값입니다.
 
-보고 끝에는 테스트 자체의 품질을 나타내는 두 줄이 붙습니다. 자세한 결과는 `tests/unit/UT-REPORT.md`에 저장됩니다. 이 줄이 없으면 AI에게 `verify까지 실행해줘`라고 요청하십시오.
+보고 끝에는 테스트 자체의 품질을 나타내는 두 줄이 붙습니다. 자세한 결과는 `tests/unit/UT-REPORT-<모듈>.md`에 저장됩니다. 이 줄이 없으면 AI에게 `verify까지 실행해줘`라고 요청하십시오.
 
 ```
 CHECK_SUMMARY files=1 tests=9 guess=2 conflict=1 current=1 problems=0
@@ -77,7 +77,7 @@ MUTATE_SUMMARY target=src/filter.c tried=16 noticed=15 survived=1 not-built=0 po
 | 빌드만 확인 | 컴파일은 됐지만 실행하지 못함. 동작은 확인되지 않음 |
 | 미실행 | 컴파일러나 명령 지원이 없어 시험하지 못함 |
 
-`UT-REPORT.md`에는 찾은 문제가 세 가지로 나뉘어 있습니다.
+`UT-REPORT-<모듈>.md`에는 찾은 문제가 세 가지로 나뉘어 있습니다.
 
 | 구분 | 뜻 | 하실 일 |
 |---|---|---|

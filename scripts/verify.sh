@@ -1,11 +1,11 @@
 #!/bin/sh
 # Builds and runs one test file with two optimization levels, checks the checklist, tries small
-# faults and writes everything to UT-REPORT.md. The one command to finish a unit test.  SPDX: MIT-0
+# faults and writes everything to UT-REPORT-<x>.md (<x> from test_<x>.c). The one command to finish a unit test.  SPDX: MIT-0
 #   sh verify.sh -r project -d tests/unit -f test_x.c -t src/x.c -b "gcc {opt} -g -Wall -Wextra -Iut -I../../src test_x.c ../../src/x.c -o {exe}"
 #     [-o "-O0,-O2"] [-l 10-80] [-n 16] [-s 30] [-x]
 # -b runs in the -d folder. {opt}: optimization, {exe}: program name. -x: no faults.
-# findings.md next to the test file, written by the author, is copied into the report.
-# Exit code: 0 all passed, checklist complete, every fault noticed; 1 otherwise; 2 usage or build error.
+# findings-<x>.md (or findings.md) next to the test file, written by the author, is copied into the report.
+# Exit code: 0 all passed, checklist complete, every fault noticed or explained; 1 otherwise; 2 usage error.
 # Same report as verify.ps1; keep both alike.
 root=.; dir=tests/unit; test=; target=; build=; opts=-O0,-O2; lines=; max=16; limit=30; faults=1
 while getopts r:d:f:t:b:o:l:n:s:x o; do
@@ -13,20 +13,22 @@ while getopts r:d:f:t:b:o:l:n:s:x o; do
 done
 here=$(cd "$(dirname "$0")" && pwd)
 [ -n "$build" ] && [ -f "$root/$dir/$test" ] && [ -f "$root/$target" ] || { echo 'usage: verify.sh -r project -d tests/unit -f test_x.c -t src/x.c -b "build command with {opt} and {exe}"' >&2; exit 2; }
-root=$(cd "$root" && pwd); work=$root/$dir; exe=ut_verify.exe; bad=0
+root=$(cd "$root" && pwd); work=$root/$dir; exe=ut_verify_$$.exe; bad=0
+short=${test##*/}; short=${short%.*}; short=${short#test_}; report=$work/UT-REPORT-$short.md
+notes=$work/findings-$short.md; [ -f "$notes" ] || notes=$work/findings.md
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/ut-verify.XXXXXX") || exit 2
 trap 'rm -rf "$tmp"; rm -f "$work/$exe"' EXIT
 if command -v timeout >/dev/null 2>&1; then lim() { timeout -k 5 "$@"; } else lim() { shift; "$@"; }; fi
 L() { sed -n "s/^$1=//p" "$here/report-labels.txt" | tr -d '\r'; }
 command_for() { printf '%s\n' "$build" | sed "s/{opt}/$1/g; s/{exe}/$exe/g"; }
-reason() { case $1 in 139|138) L c5;; 132|133|136) L c1d;; 134) L c409;; 127) L c135;; 124|137) L timeout;; *) echo "$(L other) ($1)";; esac; }
+reason() { case $1 in 139|138) L c5;; 132|133|136) L c1d;; 134) L c409;; 127) if grep -q "^RUN  " "$tmp/x"; then L c409; else L c135; fi;; 124|137) L timeout;; *) echo "$(L other) ($1)";; esac; }
 names=$(grep -oE 'UT_RUN\([ 	]*[A-Za-z0-9_]+[ 	]*\)' "$work/$test" | sed 's/.*([ 	]*//; s/[ 	]*)//' | awk '!s[$0]++')
 awk '{sub(/\r$/,"")} /basis:/ {b=$0; sub(/^.*basis:[ \t]*/,"",b); sub(/[ \t]*\*\/.*$/,"",b)} $0 !~ /^[ \t]*#/ && match($0,/UT_TEST\([ \t]*[A-Za-z0-9_]+/) {n=substr($0,RSTART+8,RLENGTH-8); gsub(/[ \t]/,"",n); print n "\t" b; b=""}' "$work/$test" > "$tmp/basis"
 leaf=${target##*/}; : > "$tmp/warn"; : > "$tmp/sum"; : > "$tmp/res"
 for o in $(echo "$opts" | tr , ' '); do
     rm -f "$work/$exe"
     if ! (cd "$work" && lim 600 sh -c "$(command_for "$o")") > "$tmp/b" 2>&1 </dev/null || [ ! -f "$work/$exe" ]; then
-        echo "build $o FAILED"; head -n 40 "$tmp/b"; bad=1; echo "| \`$o\` | $(L buildfail) | | | |" >> "$tmp/sum"; continue
+        echo "build $o FAILED"; { grep -E 'error( [A-Z]+[0-9]+)?:|undefined reference|fatal' "$tmp/b" | head -n 15; echo ...; head -n 25 "$tmp/b"; }; bad=1; echo "| \`$o\` | $(L buildfail) | | | |" >> "$tmp/sum"; continue
     fi
     tr -d '\r' < "$tmp/b" | grep -E "$leaf[:(].*warning" | sed "s/^.*\($leaf\)/\1/" >> "$tmp/warn"
     ok=0; fail=0; stop=0; skip=0
@@ -39,7 +41,7 @@ for o in $(echo "$opts" | tr , ' '); do
         elif grep -q '^SKIP ' "$tmp/x"; then s=SKIP; skip=$((skip + 1))
         elif [ $rc = 0 ]; then s=ok; ok=$((ok + 1)); else s=STOP; stop=$((stop + 1)); fi
         echo "$o $t $s" >> "$tmp/res"
-        { grep -E '^  (FAILED|SKIPPED)' "$tmp/x" | head -n 4 | sed 's/^  //; s/^FAILED .*[\/\\]\([^\/\\]*:[0-9]*: \)/\1/; s/^FAILED \([^ ]*:[0-9]*: \)/\1/'; [ $s = STOP ] && reason $rc; } > "$tmp/d.$o.$t"
+        { grep -E '^  (FAILED|SKIPPED)' "$tmp/x" | head -n 4 | sed 's/^  //; s/^FAILED .*[\/\\]\([^\/\\]*:[0-9]*: \)/\1/; s/^FAILED \([^ ]*:[0-9]*: \)/\1/'; [ $s = STOP ] && { grep -aE 'terminate called|what\(\):|stack smashing|[Aa]ssertion' "$tmp/x" | head -n 2 | sed 's/^[ 	]*//'; reason $rc; }; } > "$tmp/d.$o.$t"
     done
     echo "| \`$o\` | $ok | $fail | $stop | $skip |" >> "$tmp/sum"
     echo "tests $o: passed=$ok failed=$fail stopped=$stop skipped=$skip"
@@ -51,8 +53,23 @@ sed 's/^.*[\/\\]\([^\/\\]*: \)/\1/' "$tmp/check"
 if [ -n "$faults" ] && [ -s "$tmp/res" ]; then
     cmd="cd $dir && $(command_for "${opts%%,*}") && for t in $(echo $names); do ./$exe \$t; done"
     sh "$here/mutate.sh" -r "$root" -t "$target" -c "$cmd" -n "$max" -s "$limit" ${lines:+-l "$lines"} > "$tmp/fault" 2>&1
-    grep -E '^(SURVIVED|MUTATE_SUMMARY|the )' "$tmp/fault"; grep -q 'survived=0 ' "$tmp/fault" || bad=1
+    grep -E '^(SURVIVED|MUTATE_SUMMARY|the )' "$tmp/fault"; grep -q '^MUTATE_SUMMARY' "$tmp/fault" || bad=1
 fi
+# a survivor with a reason in the checklist is settled
+tr -d '\r' < "$work/$test" | sed -n 's/^[ 	]*\*\{0,1\}[ 	]*survivor[ 	]*:[ 	]*//p' | sed 's/[ 	]*\*\/.*$//' > "$tmp/why"
+grep '^SURVIVED' "$tmp/fault" | awk -F '\t' -v why="$tmp/why" -v none="$(L noreason)" 'BEGIN {while ((getline l < why) > 0) {p = match(l, /[ \t]/); k = substr(l, 1, p - 1); l = substr(l, p + 1); sub(/^[ \t]+/, "", l); if (!(k in r)) r[k] = l}} {print "- `" $2 "` `" $4 "`"; print "  - " ($2 in r ? r[$2] : none)}' > "$tmp/sv"
+if [ -s "$tmp/sv" ]; then
+    open=$(grep -cxF "  - $(L noreason)" "$tmp/sv"); echo "survivors: explained=$(($(grep -c '^- ' "$tmp/sv") - open)) open=$open"; [ "$open" = 0 ] || bad=1
+fi
+# results that often come from the build and not from the product
+: > "$tmp/hint"; had() { cat "$tmp"/d.* 2>/dev/null | grep -qxF "$(L "$1")"; }
+checked() { printf '%s' "$build" | grep -qE -- "-fsanitize=[a-z,]*(undefined|$1)" && ! printf '%s' "$build" | grep -qE -- "-fno-sanitize=[a-z,]*$1"; }
+if grep -q ' STOP$' "$tmp/res"; then
+    case $(uname -s) in MINGW*|MSYS*|CYGWIN*) printf '%s' "$build" | grep -qE '(g|c)\+\+' && ! printf '%s' "$build" | grep -q -- '-static' && echo hintstatic >> "$tmp/hint";; esac
+    had timeout && checked bool && echo hintbool >> "$tmp/hint"
+    had c1d && { checked alignment || checked shift; } && echo hinttrap >> "$tmp/hint"
+fi
+[ -s "$tmp/hint" ] && echo "hint: a stop may come from the build options, not from the product; the report says what to try first"
 basis_of() { awk -F '\t' -v t="$1" '$1 == t {print $2; exit}' "$tmp/basis"; }
 first() { awk -v t="$1" '$2 == t && ($3 == "FAIL" || $3 == "STOP") {print $1; exit}' "$tmp/res"; }
 {
@@ -60,7 +77,8 @@ first() { awk -v t="$1" '$2 == t && ($3 == "FAIL" || $3 == "STOP") {print $1; ex
     echo "- $(L target): \`$target\`"; echo "- $(L tests): \`$dir/$test\`"; echo "- $(L build): \`$build\`"; echo
     echo "## $(L summary)"; echo; echo "| | $(L passed) | $(L failed) | $(L stopped) | $(L skipped) |"; echo '|---|---|---|---|---|'; cat "$tmp/sum"
     echo; echo '```'; tail -n 1 "$tmp/check"; grep '^MUTATE_SUMMARY' "$tmp/fault"; echo '```'; echo
-    echo "## $(L findings)"; echo; if [ -f "$work/findings.md" ]; then cat "$work/findings.md"; else L nofindings; fi; echo
+    [ -s "$tmp/hint" ] && { echo "## $(L hints)"; echo; while read -r h; do echo "- $(L "$h")"; done < "$tmp/hint"; echo; }
+    echo "## $(L findings)"; echo; if [ -f "$notes" ]; then cat "$notes"; else L nofindings; fi; echo
     # failures by the kind of basis: given, guessed, or comment against guess
     for k in failures guesshigh guesslow; do
         : > "$tmp/part"
@@ -70,7 +88,7 @@ first() { awk -v t="$1" '$2 == t && ($3 == "FAIL" || $3 == "STOP") {print $1; ex
         done
         [ $k = failures ] || [ -s "$tmp/part" ] || continue
         [ $k = failures ] || echo
-        echo "## $(L $k)"; echo; if [ -s "$tmp/part" ]; then cat "$tmp/part"; else L nofailures; fi
+        echo "## $(L $k)"; echo; if [ -s "$tmp/part" ]; then cat "$tmp/part"; elif [ -s "$tmp/res" ]; then L nofailures; else L nottested; fi
     done
     : > "$tmp/part"
     for t in $names; do b=$(basis_of "$t"); case $b in conflict*) ;; *) continue;; esac
@@ -82,8 +100,7 @@ first() { awk -v t="$1" '$2 == t && ($3 == "FAIL" || $3 == "STOP") {print $1; ex
     tr -d '\r' < "$work/$test" | grep -E '^[ 	]*\*?[ 	]*[a-z-]+[ 	]*:[ 	]*found[ 	]' | sed 's/^[ 	*]*//; s/:[ 	]*found[ 	]*/: /; s/^/- /' > "$tmp/found"
     [ -s "$tmp/found" ] && { echo; echo "## $(L suspects)"; echo; cat "$tmp/found"; }
     printf '%s\n' "$names" | grep '^current_' | sed 's/^/- /' > "$tmp/cur"; [ -s "$tmp/cur" ] && { echo; echo "## $(L current)"; echo; cat "$tmp/cur"; }
-    tr -d '\r' < "$work/$test" | sed -n 's/^[ 	]*\*\{0,1\}[ 	]*survivor[ 	]*:[ 	]*//p' | sed 's/[ 	]*\*\/.*$//' > "$tmp/why"
-    grep '^SURVIVED' "$tmp/fault" | awk -F '\t' -v why="$tmp/why" -v none="$(L noreason)" 'BEGIN {while ((getline l < why) > 0) {p = match(l, /[ \t]/); k = substr(l, 1, p - 1); l = substr(l, p + 1); sub(/^[ \t]+/, "", l); if (!(k in r)) r[k] = l}} {print "- `" $2 "` `" $4 "`"; print "  - " ($2 in r ? r[$2] : none)}' > "$tmp/sv"; [ -s "$tmp/sv" ] && { echo; echo "## $(L survivors)"; echo; cat "$tmp/sv"; }
-} > "$work/UT-REPORT.md"
-echo "report: $work/UT-REPORT.md"
+    [ -s "$tmp/sv" ] && { echo; echo "## $(L survivors)"; echo; cat "$tmp/sv"; }
+} > "$report"
+echo "report: $report"
 exit $bad
