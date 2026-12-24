@@ -116,7 +116,7 @@ try {
     foreach ($x in $list) { $b = $latin.GetBytes("$($x.Result)`t${Target}:$($x.Line)`t$($x.Kind)`t$($x.New.Trim())`n"); $o.Write($b, 0, $b.Length) }
     $o.Flush()
     $c = @{}; foreach ($k in 'noticed', 'SURVIVED', 'NOT-BUILT') { $c[$k] = @($list | Where-Object Result -ceq $k).Count }
-    "MUTATE_SUMMARY target=$Target tried=$($c['noticed'] + $c['SURVIVED']) noticed=$($c['noticed']) survived=$($c['SURVIVED']) not-built=$($c['NOT-BUILT'])"
+    "MUTATE_SUMMARY target=$Target tried=$($c['noticed'] + $c['SURVIVED']) noticed=$($c['noticed']) survived=$($c['SURVIVED']) not-built=$($c['NOT-BUILT']) possible=$($found.Count)"
     $code = if ($c['SURVIVED'] -eq 0 -and $c['noticed'] -gt 0) { 0 } else { 1 }
 }
 finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }

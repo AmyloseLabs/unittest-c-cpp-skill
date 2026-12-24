@@ -37,7 +37,7 @@ CMake 설정을 직접 작성할 필요가 없습니다. 처음 요청하면 AI�
 
 > sat_add 유닛테스트해줘. 범위를 넘으면 최댓값/최솟값으로 고정돼야 하고, RV32 ASM 버전도 결과가 같아야 해.
 
-기대 동작이 불분명하면 AI가 추측하지 않고 질문합니다.
+주석이나 사양이 없거나 틀릴 수도 있으므로, AI는 근거를 찾는 것과 함께 함수 이름과 비슷한 함수를 보고 **원래 의도를 추측해서** 시험합니다. 추측한 것은 이유와 함께 따로 보고합니다.
 
 ## 어디서 실행되나
 
@@ -63,8 +63,8 @@ UT_SUMMARY tests=3 passed=2 failed=1 skipped=0
 보고 끝에는 테스트 자체의 품질을 나타내는 두 줄이 붙습니다. 자세한 결과는 `tests/unit/UT-REPORT.md`에 저장됩니다. 이 줄이 없으면 AI에게 `verify까지 실행해줘`라고 요청하십시오.
 
 ```
-CHECK_SUMMARY files=1 tests=9 current=1 problems=0
-MUTATE_SUMMARY target=src/filter.c tried=16 noticed=15 survived=1 not-built=0
+CHECK_SUMMARY files=1 tests=9 guess=2 conflict=1 current=1 problems=0
+MUTATE_SUMMARY target=src/filter.c tried=16 noticed=15 survived=1 not-built=0 possible=28
 ```
 
 - `problems`는 0이어야 합니다. 필수 점검 항목이나 기대값의 근거가 빠지면 늘어납니다.
@@ -77,7 +77,15 @@ MUTATE_SUMMARY target=src/filter.c tried=16 noticed=15 survived=1 not-built=0
 | 빌드만 확인 | 컴파일은 됐지만 실행하지 못함. 동작은 확인되지 않음 |
 | 미실행 | 컴파일러나 명령 지원이 없어 시험하지 못함 |
 
-이름이 `current_`로 시작하는 테스트는 근거 문서가 없어 **지금 동작을 기록만 한 것**입니다. 통과해도 올바르다는 뜻이 아니므로, 기대 동작을 알려 주시면 고칩니다.
+`UT-REPORT.md`에는 찾은 문제가 세 가지로 나뉘어 있습니다.
+
+| 구분 | 뜻 | 하실 일 |
+|---|---|---|
+| 결함 | 주석, 사양, 사용자 설명과 코드가 다름 | 고칠지 정합니다 |
+| 결함 의심 (확신 높음 / 낮음) | AI가 추측한 의도와 코드가 다름 | 적힌 이유를 읽고 맞는지 봅니다. 틀린 추측이면 알려 주십시오 |
+| 주석과 코드 불일치 | 주석이 말하는 것과 추측한 의도가 다름 | 주석과 코드 중 어느 쪽을 고칠지 정합니다 |
+
+이름이 `current_`로 시작하는 테스트는 의도를 추측할 단서도 없어 **지금 동작을 기록만 한 것**입니다. 통과해도 올바르다는 뜻이 아니므로, 기대 동작을 알려 주시면 고칩니다.
 
 테스트가 실패해도 AI는 제품 코드를 마음대로 고치지 않습니다. 원인을 보고 `고쳐줘`라고 요청하면 됩니다.
 

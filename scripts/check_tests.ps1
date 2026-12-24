@@ -4,7 +4,7 @@
 # Exit code: 0 no problems, 1 problems, 2 usage. Same rules as check_tests.sh; keep both alike.
 param([string]$Root = '.', [Parameter(ValueFromRemainingArguments = $true)][string[]]$Files)
 if (-not $Files -or -not (Test-Path -LiteralPath $Root -PathType Container)) { [Console]::Error.WriteLine('usage: check_tests.ps1 [-Root project-folder] test_file...'); exit 2 }
-$script:problems = 0; $total = 0; $current = 0; $count = 0
+$script:problems = 0; $total = 0; $current = 0; $count = 0; $guess = 0; $conflict = 0
 # bytes as characters, so that the encoding of the files does not matter
 function Read-Lines([string]$p) {
     $l = @([IO.File]::ReadAllText((Get-Item -LiteralPath $p).FullName, [Text.Encoding]::GetEncoding(28591)) -split "`n" | ForEach-Object { $_ -replace "`r$", '' })
@@ -112,14 +112,26 @@ foreach ($f in $Files) {
         if (-not $run.ContainsKey($t)) { Bad "${t}: never run, UT_RUN is missing" }
         if (-not $checks.ContainsKey($t)) { Bad "${t}: contains no check" }
         if (-not $b) { Bad "${t}: no basis line above UT_TEST" }
-        elseif ($b -cmatch '^none') { if ($t -cnotmatch '^current_') { Bad "${t}: without a basis the name must start with current_" } }
+        elseif ($b -cmatch '^none[ \t]*(.*)$') {
+            $why = $Matches[1]; if ($t -cnotmatch '^current_') { Bad "${t}: without a basis the name must start with current_" }
+            if ($why.Length -lt 12) { Bad "${t}: say why the intent cannot even be guessed, or use guess" }
+        }
+        elseif ($b -cmatch '^guess(?:[ \t]+(.*))?$') {
+            $guess++; $v = "$($Matches[1])"; if ($v -cnotmatch '^(high|low)[ \t]') { Bad "${t}: say how sure the guess is: guess high ... or guess low ..." }
+            if (($v -creplace '^(high|low)[ \t]+', '').Length -lt 24) { Bad "${t}: write the guessed intent and what it is guessed from" }
+        }
+        elseif ($b -cmatch '^conflict(?:[ \t]+(.*))?$') {
+            $conflict++; $v = "$($Matches[1])"
+            if ($v -notmatch '^[^"]+:\d+[ \t]+"[^"]*"[ \t]*([^ \t].*)$') { Bad "${t}: conflict must be file:line `"words`" and what speaks against them" }
+            else { $why = $Matches[1]; Test-Quote $v $t $true; if ($why.Length -lt 12) { Bad "${t}: write what speaks against the quoted words" } }
+        }
         elseif ($b -cmatch '^(user|standard)[ \t]+\S') { }
         elseif ($b -match '^[^"]+:\d+[ \t]+".*"') { Test-Quote $b $t $true }
-        else { Bad "${t}: basis must be file:line `"words`", user ..., standard ... or none" }
+        else { Bad "${t}: basis must be file:line `"words`", user ..., standard ..., guess ..., conflict ... or none" }
         if ($t -cmatch '^current_') { $current++ }
     }
     if (-not $tests) { Bad 'no UT_TEST found' }
     $total += $tests.Count
 }
-Write-Bytes "CHECK_SUMMARY files=$count tests=$total current=$current problems=$($script:problems)"
+Write-Bytes "CHECK_SUMMARY files=$count tests=$total guess=$guess conflict=$conflict current=$current problems=$($script:problems)"
 if ($script:problems) { exit 1 } else { exit 0 }

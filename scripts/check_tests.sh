@@ -84,10 +84,23 @@ function finish(   i, a, m, k, t, w, uses) {
         if (!(t in run)) bad(t ": never run, UT_RUN is missing")
         if (!(t in checks)) bad(t ": contains no check")
         if (basis[t] == "") bad(t ": no basis line above UT_TEST")
-        else if (basis[t] ~ /^none/) { if (t !~ /^current_/) bad(t ": without a basis the name must start with current_") }
+        else if (basis[t] ~ /^none/) {
+            if (t !~ /^current_/) bad(t ": without a basis the name must start with current_")
+            m = basis[t]; sub(/^none[ \t]*/, "", m); if (length(m) < 12) bad(t ": say why the intent cannot even be guessed, or use guess")
+        }
+        else if (basis[t] ~ /^guess([ \t]|$)/) {
+            guess++; m = basis[t]; sub(/^guess[ \t]*/, "", m)
+            if (m !~ /^(high|low)[ \t]/) bad(t ": say how sure the guess is: guess high ... or guess low ...")
+            sub(/^(high|low)[ \t]+/, "", m); if (length(m) < 24) bad(t ": write the guessed intent and what it is guessed from")
+        }
+        else if (basis[t] ~ /^conflict([ \t]|$)/) {
+            conflict++; m = basis[t]; sub(/^conflict[ \t]*/, "", m)
+            if (m !~ /^[^"]+:[0-9]+[ \t]+"[^"]*"[ \t]*[^ \t]/) bad(t ": conflict must be file:line \"words\" and what speaks against them")
+            else { quoted(m, t, 1); sub(/^[^"]*"[^"]*"[ \t]*/, "", m); if (length(m) < 12) bad(t ": write what speaks against the quoted words") }
+        }
         else if (basis[t] ~ /^(user|standard)[ \t]+[^ \t]/) { }
         else if (basis[t] ~ /^[^"]+:[0-9]+[ \t]+".*"/) quoted(basis[t], t, 1)
-        else bad(t ": basis must be file:line \"words\", user ..., standard ... or none")
+        else bad(t ": basis must be file:line \"words\", user ..., standard ..., guess ..., conflict ... or none")
         if (t ~ /^current_/) current++
     }
     if (!ntests) bad("no UT_TEST found")
@@ -137,5 +150,5 @@ inlist {
         r = substr(l, RSTART, RLENGTH); sub(/^[A-Z_]*\(/, "", r); sub(/\)$/, "", r); run[trim(r)] = 1; l = substr(l, RSTART + RLENGTH)
     }
 }
-END { if (broken) exit 2; finish(); print "CHECK_SUMMARY files=" files + 0 " tests=" total + 0 " current=" current + 0 " problems=" problems + 0; exit problems > 0 }
+END { if (broken) exit 2; finish(); print "CHECK_SUMMARY files=" files + 0 " tests=" total + 0 " guess=" guess + 0 " conflict=" conflict + 0 " current=" current + 0 " problems=" problems + 0; exit problems > 0 }
 ' "$@"

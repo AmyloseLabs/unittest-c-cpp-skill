@@ -53,6 +53,7 @@ if [ -n "$faults" ] && [ -s "$tmp/res" ]; then
     sh "$here/mutate.sh" -r "$root" -t "$target" -c "$cmd" -n "$max" -s "$limit" ${lines:+-l "$lines"} > "$tmp/fault" 2>&1
     grep -E '^(SURVIVED|MUTATE_SUMMARY|the )' "$tmp/fault"; grep -q 'survived=0 ' "$tmp/fault" || bad=1
 fi
+basis_of() { awk -F '\t' -v t="$1" '$1 == t {print $2; exit}' "$tmp/basis"; }
 first() { awk -v t="$1" '$2 == t && ($3 == "FAIL" || $3 == "STOP") {print $1; exit}' "$tmp/res"; }
 {
     echo "# $(L title): $target"; echo; L purpose; echo
@@ -60,17 +61,29 @@ first() { awk -v t="$1" '$2 == t && ($3 == "FAIL" || $3 == "STOP") {print $1; ex
     echo "## $(L summary)"; echo; echo "| | $(L passed) | $(L failed) | $(L stopped) | $(L skipped) |"; echo '|---|---|---|---|---|'; cat "$tmp/sum"
     echo; echo '```'; tail -n 1 "$tmp/check"; grep '^MUTATE_SUMMARY' "$tmp/fault"; echo '```'; echo
     echo "## $(L findings)"; echo; if [ -f "$work/findings.md" ]; then cat "$work/findings.md"; else L nofindings; fi; echo
-    echo "## $(L failures)"; echo; any=
-    for t in $names; do o=$(first "$t"); [ -n "$o" ] || continue; any=1
-        echo "- **$t**"; sed 's/^/  - /' "$tmp/d.$o.$t"; b=$(awk -F '\t' -v t="$t" '$1 == t {print $2; exit}' "$tmp/basis"); [ -n "$b" ] && echo "  - $(L basis): $b"; done
-    [ -n "$any" ] || L nofailures
+    # failures by the kind of basis: given, guessed, or comment against guess
+    for k in failures guesshigh guesslow; do
+        : > "$tmp/part"
+        for t in $names; do o=$(first "$t"); [ -n "$o" ] || continue; b=$(basis_of "$t")
+            case $b in conflict*) continue;; guess*) case $b in "guess low"*) c=guesslow;; *) c=guesshigh;; esac; [ $k = $c ] || continue; b=${b#guess}; b=${b# high}; b=${b# low}; w=guessed;; *) [ $k = failures ] || continue; b=" $b"; w=basis;; esac
+            { echo "- **$t**"; sed 's/^/  - /' "$tmp/d.$o.$t"; [ -n "$b" ] && [ "$b" != " " ] && echo "  - $(L $w):$b"; } >> "$tmp/part"
+        done
+        [ $k = failures ] || [ -s "$tmp/part" ] || continue
+        [ $k = failures ] || echo
+        echo "## $(L $k)"; echo; if [ -s "$tmp/part" ]; then cat "$tmp/part"; else L nofailures; fi
+    done
+    : > "$tmp/part"
+    for t in $names; do b=$(basis_of "$t"); case $b in conflict*) ;; *) continue;; esac
+        o=$(first "$t"); echo "- **$t**"; echo "  -${b#conflict}"; if [ -n "$o" ]; then echo "  - $(L notsame)"; sed 's/^/  - /' "$tmp/d.$o.$t"; else echo "  - $(L same)"; fi; done > "$tmp/part"
+    [ -s "$tmp/part" ] && { echo; echo "## $(L conflicts)"; echo; cat "$tmp/part"; }
     awk '{s[$2] = s[$2] (s[$2] == "" ? "" : ", ") $1 " " $3; if (!($2 in f)) {f[$2] = $3; n[++k] = $2} else if (f[$2] != $3) d[$2] = 1} END {for (i = 1; i <= k; i++) if (n[i] in d) print "- " n[i] " (" s[n[i]] ")"}' "$tmp/res" > "$tmp/differ"
     [ -s "$tmp/differ" ] && { echo; echo "## $(L differ)"; echo; cat "$tmp/differ"; }
     [ -s "$tmp/warn" ] && { echo; echo "## $(L warnings)"; echo; awk '!s[$0]++ {print "- `" $0 "`"}' "$tmp/warn"; }
     tr -d '\r' < "$work/$test" | grep -E '^[ 	]*\*?[ 	]*[a-z-]+[ 	]*:[ 	]*found[ 	]' | sed 's/^[ 	*]*//; s/:[ 	]*found[ 	]*/: /; s/^/- /' > "$tmp/found"
     [ -s "$tmp/found" ] && { echo; echo "## $(L suspects)"; echo; cat "$tmp/found"; }
     printf '%s\n' "$names" | grep '^current_' | sed 's/^/- /' > "$tmp/cur"; [ -s "$tmp/cur" ] && { echo; echo "## $(L current)"; echo; cat "$tmp/cur"; }
-    grep '^SURVIVED' "$tmp/fault" | awk -F '\t' '{print "- `" $2 "` `" $4 "`"}' > "$tmp/sv"; [ -s "$tmp/sv" ] && { echo; echo "## $(L survivors)"; echo; cat "$tmp/sv"; }
+    tr -d '\r' < "$work/$test" | sed -n 's/^[ 	]*\*\{0,1\}[ 	]*survivor[ 	]*:[ 	]*//p' | sed 's/[ 	]*\*\/.*$//' > "$tmp/why"
+    grep '^SURVIVED' "$tmp/fault" | awk -F '\t' -v why="$tmp/why" -v none="$(L noreason)" 'BEGIN {while ((getline l < why) > 0) {p = match(l, /[ \t]/); k = substr(l, 1, p - 1); l = substr(l, p + 1); sub(/^[ \t]+/, "", l); if (!(k in r)) r[k] = l}} {print "- `" $2 "` `" $4 "`"; print "  - " ($2 in r ? r[$2] : none)}' > "$tmp/sv"; [ -s "$tmp/sv" ] && { echo; echo "## $(L survivors)"; echo; cat "$tmp/sv"; }
 } > "$work/UT-REPORT.md"
 echo "report: $work/UT-REPORT.md"
 exit $bad

@@ -14,7 +14,7 @@
    tests/unit/
      CMakeLists.txt        <- <skill>/assets/cmake/template/CMakeLists.txt
      CMakePresets.json     <- <skill>/assets/cmake/template/CMakePresets.json
-     .gitignore            <- "build/"와 "CMakeUserPresets.json"
+     .gitignore            <- "build/", "CMakeUserPresets.json", "*.obj", "*.pdb"
      ut/                   <- <skill>/assets/ 전체 (ut/cmake/template은 빼도 된다)
      test_<모듈>.c
    ```

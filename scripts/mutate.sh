@@ -51,7 +51,8 @@ BEGIN { FS = "\t"; while ((getline l < rules) > 0) { sub(/\r$/, "", l); if (l !~
         }
         if (new != $0) printf "%d\t%d\t%s\t%s%s\n", ++rank[kind[i]], FNR, kind[i], new, cr
     }
-}' "$root/$target" | sort -s -t "$(printf '\t')" -k1,1n -k2,2n | head -n "$max" > "$tmp/list"
+}' "$root/$target" > "$tmp/every"
+sort -s -t "$(printf '\t')" -k1,1n -k2,2n "$tmp/every" | head -n "$max" > "$tmp/list"
 total=$(wc -l < "$tmp/list"); [ "$total" -gt 0 ] || { echo "no place for a fault found in $target" >&2; exit 2; }
 [ "$jobs" -gt "$total" ] && jobs=$total
 
@@ -92,5 +93,5 @@ i=1; while [ $i -le "$jobs" ]; do work $i & i=$((i + 1)); done; wait
 i=1; while [ $i -le "$total" ]; do cat "$tmp/res$i"; i=$((i + 1)); done > "$tmp/all"
 cat "$tmp/all"
 c() { grep -c "^$1" "$tmp/all"; }
-echo "MUTATE_SUMMARY target=$target tried=$(($(c noticed) + $(c SURVIVED))) noticed=$(c noticed) survived=$(c SURVIVED) not-built=$(c NOT-BUILT)"
+echo "MUTATE_SUMMARY target=$target tried=$(($(c noticed) + $(c SURVIVED))) noticed=$(c noticed) survived=$(c SURVIVED) not-built=$(c NOT-BUILT) possible=$(($(wc -l < "$tmp/every")))"
 [ "$(c SURVIVED)" = 0 ] && [ "$(c noticed)" -gt 0 ]

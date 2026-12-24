@@ -69,20 +69,33 @@ try {
     }
     $out = @("# $($Label.title): $Target", '', $Label.purpose, '', "- $($Label.target): ``$Target``", "- $($Label.tests): ``$Dir/$Test``", "- $($Label.build): ``$Build``", '', "## $($Label.summary)", '', "| | $($Label.passed) | $($Label.failed) | $($Label.stopped) | $($Label.skipped) |", '|---|---|---|---|---|') + $sum + @('', '```') + @($check[-1]) + @($fault | Where-Object { $_ -match '^MUTATE_SUMMARY' }) + @('```', '', "## $($Label.findings)", '')
     $ff = Join-Path $work 'findings.md'; if (Test-Path -LiteralPath $ff) { $out += [IO.File]::ReadAllText($ff, $utf8).TrimEnd() } else { $out += $Label.nofindings }
-    $out += '', "## $($Label.failures)", ''; $any = $false; $differ = @()
+    # failures by the kind of basis: given, guessed, or comment against guess
+    $differ = @(); $part = @{ failures = @(); guesshigh = @(); guesslow = @(); conflicts = @() }
     foreach ($t in $names) {
         $first = $null; foreach ($o in $optList) { $x = $res["$o $t"]; if (-not $x) { continue }
-            if ($null -eq $first) { $first = $x.S } elseif ($first -ne $x.S) { $differ += "$t ($(($optList | ForEach-Object { "$_ $($res["$_ $t"].S)" }) -join ', '))" } }
+            if ($null -eq $first) { $first = $x.S } elseif ($first -ne $x.S) { $differ += "$t ($(($optList | ForEach-Object { "$_ $($res["$_ $t"].S)" }) -join ', '))"; break } }
         $x = $optList | ForEach-Object { $res["$_ $t"] } | Where-Object { $_ -and $_.S -in 'FAIL', 'STOP' } | Select-Object -First 1
-        if ($x) { $any = $true; $out += "- **$t**"; $out += $x.D | ForEach-Object { "  - $_" }; if ($basis[$t]) { $out += "  - $($Label.basis): $($basis[$t])" } }
+        $b = "$($basis[$t])"
+        if ($b -cmatch '^conflict[ \t]*(.*)$') {
+            $part.conflicts += "- **$t**", "  - $($Matches[1])"
+            if ($x) { $part.conflicts += "  - $($Label.notsame)"; $part.conflicts += $x.D | ForEach-Object { "  - $_" } } else { $part.conflicts += "  - $($Label.same)" }
+        }
+        elseif ($x) {
+            $k = 'failures'; $w = $Label.basis; if ($b -cmatch '^guess(?:[ \t]+(high|low))?[ \t]*(.*)$') { $k = if ($Matches[1] -eq 'low') { 'guesslow' } else { 'guesshigh' }; $w = $Label.guessed; $b = $Matches[2] }
+            $part[$k] += "- **$t**"; $part[$k] += $x.D | ForEach-Object { "  - $_" }; if ($b) { $part[$k] += "  - ${w}: $b" }
+        }
     }
-    if (-not $any) { $out += $Label.nofailures }
+    foreach ($k in 'failures', 'guesshigh', 'guesslow', 'conflicts') {
+        if ($part[$k] -or $k -eq 'failures') { $out += '', "## $($Label[$k])", ''; if ($part[$k]) { $out += $part[$k] } else { $out += $Label.nofailures } }
+    }
     if ($differ) { $out += '', "## $($Label.differ)", ''; $out += $differ | ForEach-Object { "- $_" } }
     if ($warn) { $out += '', "## $($Label.warnings)", ''; $out += $warn | Select-Object -Unique | ForEach-Object { "- ``$_``" } }
     $found = @([IO.File]::ReadAllLines((Join-Path $work $Test), $utf8) | Where-Object { $_ -cmatch '^[ \t]*\*?[ \t]*[a-z-]+[ \t]*:[ \t]*found[ \t]' } | ForEach-Object { ($_ -replace '^[ \t*]+', '') -replace ':[ \t]*found[ \t]+', ': ' })
     if ($found) { $out += '', "## $($Label.suspects)", ''; $out += $found | ForEach-Object { "- $_" } }
     $cur = @($names | Where-Object { $_ -cmatch '^current_' }); if ($cur) { $out += '', "## $($Label.current)", ''; $out += $cur | ForEach-Object { "- $_" } }
-    $sv = @($fault | Where-Object { $_ -match '^SURVIVED' }); if ($sv) { $out += '', "## $($Label.survivors)", ''; $out += $sv | ForEach-Object { $c = $_ -split "`t"; "- ``$($c[1])`` ``$($c[3])``" } }
+    $sv = @($fault | Where-Object { $_ -match '^SURVIVED' }); if ($sv) { $out += '', "## $($Label.survivors)", ''; 
+        $why = @{}; foreach ($l in [IO.File]::ReadAllLines((Join-Path $work $Test), $utf8)) { if ($l -cmatch '^[ \t]*\*?[ \t]*survivor[ \t]*:[ \t]*(\S+)[ \t]+(.*)$' -and -not $why.ContainsKey($Matches[1])) { $why[$Matches[1]] = $Matches[2] -replace '[ \t]*\*/.*$', '' } }
+        foreach ($l in $sv) { $c = $l -split "`t"; $out += "- ``$($c[1])`` ``$($c[3])``"; $out += "  - $(if ($why.ContainsKey($c[1])) { $why[$c[1]] } else { $Label.noreason })" } }
     $report = Join-Path $work 'UT-REPORT.md'; [IO.File]::WriteAllText($report, ($out -join "`n") + "`n", $utf8)
     "report: $report"
 }
